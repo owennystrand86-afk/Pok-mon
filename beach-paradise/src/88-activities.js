@@ -304,16 +304,11 @@ function buildTools() {
   const hl = new THREE.HemisphereLight(0xffffff, 0x886644, 1), dl = new THREE.DirectionalLight(0xffffff, 2);
   vs.add(hl, dl, dl.target);
   const grp = new THREE.Group(); vs.add(grp);
-  const drift = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.62, 0.58, 0.52, THREE.SRGBColorSpace), roughness: 0.95 });
   // the shovel is a Blender model (models/shovel.py): origin where the handle meets the blade, +Y up the handle to
   // its end, the hollow of the blade facing -Z
   const shovel = assetModel('shovel', { lod: 0, cast: false, receive: false }) || new THREE.Group();
-  const stick = new THREE.Group();
-  const sg = new THREE.CylinderGeometry(0.012, 0.024, 0.95, 7, 6); const sp = sg.attributes.position;
-  for (let i = 0; i < sp.count; i++) { const y = sp.getY(i); sp.setX(i, sp.getX(i) + Math.sin(y * 4) * 0.02); sp.setZ(i, sp.getZ(i) + Math.sin(y * 7 + 1) * 0.012); }
-  sg.computeVertexNormals(); sg.translate(0, -0.475, 0);
-  stick.add(new THREE.Mesh(sg, drift));
-  const twig = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.008, 0.16, 5), drift); twig.position.set(0.03, -0.25, 0); twig.rotation.z = -0.7; stick.add(twig);
+  // the driftwood stick is a Blender model too (models/stick.py): origin at the hand, the worn point down its -Y
+  const stick = assetModel('stick', { lod: 0, cast: false, receive: false }) || new THREE.Group();
   // a galvanised bucket with a wire handle
   const bucket = new THREE.Group();
   const zinc = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.72, 0.75, 0.76, THREE.SRGBColorSpace), roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide });
@@ -434,7 +429,7 @@ function updateTools(dt) {
       const dir = _tv.sub(s.position).normalize();
       _tq.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir); s.quaternion.slerp(_tq, 1 - Math.exp(-dt * 14));
       if (use) s.position.addScaledVector(dir, 0.08);
-    } else s.quaternion.slerp(_tq.setFromEuler(new THREE.Euler(-0.6, 0.1, 0.2)), 1 - Math.exp(-dt * 8));
+    } else s.quaternion.slerp(_tq.setFromEuler(new THREE.Euler(1.15, 0.1, 0.3)), 1 - Math.exp(-dt * 8));   // nothing to draw on: held out, point forward and a little down
   }
 }
 // scooping and pouring
