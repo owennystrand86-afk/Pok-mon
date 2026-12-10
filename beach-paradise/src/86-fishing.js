@@ -203,7 +203,7 @@ function updateFishing(dt) {
   if (!F.vm) return;
   updateLeap(dt);
   const active = TOOL.cur === 'rod' && (P.mode === 'walk' || P.mode === 'boat' || P.mode === 'swim' || P.mode === 'seat');
-  if (!active) { if (F.state !== 'idle') reelIn(); return; }
+  if (!active) { if (F.state !== 'idle') reelIn(); if (TOOL.cur !== 'rod') F.vm.rodLine.visible = false; return; }
   const tip = rodTipWorld(F.rodTip);
   F.t += dt;
   if (F.state === 'idle') { if (input.usePressed) startCast(); }

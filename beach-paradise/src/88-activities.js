@@ -266,7 +266,7 @@ const TOOL_HINTS = {
 };
 function setTool(name) {
   TOOL.cur = name; TOOL.pen = false; TOOL.last = null;
-  if (TOOL.vm.shovel) { TOOL.vm.shovel.visible = name === 'shovel'; TOOL.vm.stick.visible = name === 'stick'; TOOL.vm.bucket.visible = name === 'bucket'; if (TOOL.vm.rod) TOOL.vm.rod.visible = name === 'rod'; if (TOOL.vm.surfboard) TOOL.vm.surfboard.visible = name === 'surfboard'; if (TOOL.vm.lantern) TOOL.vm.lantern.visible = name === 'lantern' && LIGHTS.lantern.where === 'hand'; }
+  if (TOOL.vm.shovel) { TOOL.vm.shovel.visible = name === 'shovel'; TOOL.vm.stick.visible = name === 'stick'; TOOL.vm.bucket.visible = name === 'bucket'; if (TOOL.vm.rod) TOOL.vm.rod.visible = name === 'rod'; if (FISHING.vm) FISHING.vm.rodLine.visible = name === 'rod'; if (TOOL.vm.surfboard) TOOL.vm.surfboard.visible = name === 'surfboard'; if (TOOL.vm.lantern) TOOL.vm.lantern.visible = name === 'lantern' && LIGHTS.lantern.where === 'hand'; }
   if (name === 'hands') showActivityHint('');
   else showActivityHint(TOOL_HINTS[name][isTouch ? 1 : 0], true);
   updateToolButtons();
