@@ -152,14 +152,16 @@ function updateBoatDrive(dt) {
   if (b.climb) {
     updateFallClimb(b, dt);
     b.mesh.updateMatrixWorld();
-    _bv.set(0, 2.02, 0.74).applyMatrix4(b.mesh.userData.inner.matrixWorld);
+    _bv.copy(BOAT_AT.helm).applyMatrix4(b.mesh.userData.inner.matrixWorld);
     P.pos.copy(_bv); P.camY = P.pos.y; P.yaw = damp(P.yaw, b.yaw, 6, dt);
     if (AUDIO.engine) AUDIO.engine(1, 14, true);
     return;
   }
-  b.speed += thr * (boost ? 9 : 6) * dt * (thr < 0 ? 0.6 : 1);
-  b.speed -= b.speed * (0.22 + Math.abs(b.speed) * 0.011) * dt;
-  b.speed = clamp(b.speed, -4.5, boost ? 22 : 14.5);
+  // water on deck (see boatSwamp) makes her heavy: she gathers way slowly and won't go fast
+  const wl = b.water || 0, heavy = 1 - 0.55 * wl;
+  b.speed += thr * (boost ? 9 : 6) * dt * (thr < 0 ? 0.6 : 1) * heavy;
+  b.speed -= b.speed * (0.22 + wl * 0.35 + Math.abs(b.speed) * 0.011) * dt;
+  b.speed = clamp(b.speed, -4.5 * heavy, (boost ? 22 : 14.5) * (1 - 0.65 * wl));
   const dir = b.speed < -0.2 ? -1 : 1;
   b.yawRate = damp(b.yawRate, -steer * (0.32 + Math.min(Math.abs(b.speed), 10) * 0.085) * dir, 4, dt);
   b.yaw += b.yawRate * dt;
@@ -192,7 +194,7 @@ function updateBoatDrive(dt) {
   boatWaterFX(b, dt, thr);
   // the helm seat
   b.mesh.updateMatrixWorld();
-  _bv.set(0, 2.02, 0.74).applyMatrix4(b.mesh.userData.inner.matrixWorld);
+  _bv.copy(BOAT_AT.helm).applyMatrix4(b.mesh.userData.inner.matrixWorld);
   P.pos.copy(_bv); P.camY = P.pos.y;
   P.yaw += b.yawRate * dt;
   b.seat.x = b.x; b.seat.z = b.z;
@@ -405,12 +407,13 @@ function updateTools(dt) {
   else if (cur === 'lantern') poseLantern(dt, sway, bob);
   else if (cur === 'bucket') {
     const b = vm.bucket, B = BUCKET, ph = B.anim ? clamp(B.t / B.dur, 0, 1) : 0;
-    const dip = B.anim === 'scoop' ? Math.sin(ph * Math.PI) : 0;
-    const tip = B.anim === 'pour' ? smoothstep(0, 0.3, ph) * (1 - smoothstep(0.82, 1, ph)) : 0;
+    const bail = B.anim === 'bail';      // bailing the boat: scoop from the deck, then fling it over the side
+    const dip = B.anim === 'scoop' ? Math.sin(ph * Math.PI) : bail ? Math.sin(Math.min(1, ph / 0.5) * Math.PI) * 1.15 : 0;
+    const tip = B.anim === 'pour' ? smoothstep(0, 0.3, ph) * (1 - smoothstep(0.82, 1, ph)) : bail ? smoothstep(0.5, 0.68, ph) * (1 - smoothstep(0.84, 1, ph)) * 1.1 : 0;
     b.position.set(0.27 + sway, -0.44 + bob - dip * 0.32 + tip * 0.08, -0.66 - dip * 0.25 - tip * 0.12);
     b.rotation.set(-dip * 0.7 - tip * 1.75, 0.25, tip * 0.25);
     TOOL.bucketWire.rotation.set(0, 0, -0.2 - tip * 0.8);
-    const fill = B.anim === 'pour' ? B.full * (1 - smoothstep(0.3, 0.9, ph)) : B.full;
+    const fill = B.anim === 'pour' ? B.full * (1 - smoothstep(0.3, 0.9, ph)) : bail ? smoothstep(0.3, 0.45, ph) * (1 - smoothstep(0.6, 0.72, ph)) * 0.8 : B.full;
     TOOL.bucketWater.visible = fill > 0.03;
     TOOL.bucketWater.position.y = -0.11 + 0.2 * fill;
     TOOL.bucketWater.rotation.set(dip * 0.6 + tip * 1.5 + Math.sin(P.t * 3.1) * 0.03 * P.bobAmt, 0, Math.cos(P.t * 2.7) * 0.03 * P.bobAmt);
@@ -438,7 +441,9 @@ function bucketLip() { _bl.set(0.27, -0.36, -0.86).applyQuaternion(camera.quater
 function updateBucket(dt, a) {
   const B = BUCKET;
   if (!B.anim && (input.use || input.usePressed)) {
-    if (B.full < 0.05) {
+    const sb = bailableBoat();
+    if (B.full < 0.05 && sb) { B.anim = 'bail'; B.t = 0; B.dur = 1.05; B.got = false; B.poured = false; }
+    else if (B.full < 0.05) {
       const standing = P.depth > 0.3 ? { x: P.pos.x, z: P.pos.z, y: P.water.level, water: true } : null;
       const src = a && a.water ? a : standing;
       if (src) { B.anim = 'scoop'; B.t = 0; B.dur = 0.75; B.src = { x: src.x, y: src.y, z: src.z }; }
@@ -449,6 +454,7 @@ function updateBucket(dt, a) {
   if (!B.anim) { if (AUDIO.pour) AUDIO.pour(0); return; }
   B.t += dt;
   const ph = B.t / B.dur;
+  if (B.anim === 'bail') { updateBail(B, ph); return; }
   if (B.anim === 'scoop') {
     if (ph >= 0.45 && !B.got) {
       B.got = true;
@@ -497,6 +503,33 @@ function updateBucket(dt, a) {
   }
   if (ph >= 1) { B.anim = null; updateToolButtons(); }
 }
+// standing in the motorboat with water on deck: the bucket bails it out
+function bailableBoat() {
+  const b = BOATS.motor;
+  return b && DECK.boat === b && P.mode === 'walk' && (b.water || 0) > 0.003 ? b : null;
+}
+const BAIL_SCOOP = 0.06;   // of a full cockpit, each bucketful
+function updateBail(B, ph) {
+  const b = BOATS.motor;
+  if (ph >= 0.32 && !B.got) {
+    B.got = true;
+    if (b) b.water = Math.max(0, (b.water || 0) - BAIL_SCOOP);
+    if (AUDIO.scoop) AUDIO.scoop();
+    const lip = bucketLip(); if (FX.splash) FX.splash(lip.x, lip.y - 0.35, lip.z, 0.25);
+  }
+  if (ph >= 0.68 && !B.poured) {
+    B.poured = true;
+    // flung out over the gunwale: it lands in the sea a metre or so out from where you face
+    const lip = bucketLip(), fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const lx = lip.x + fx * 1.4, lz = lip.z + fz * 1.4, wl = waterAt(lx, lz).level;
+    for (let i = 0; i < 26 * Math.max(0.4, Q.particles); i++) sprayDrop(lip.x + fx * 0.2, lip.y + 0.05, lip.z + fz * 0.2, fx * rand(2.2, 3.6) + rand(-0.5, 0.5), rand(1.2, 2.6), fz * rand(2.2, 3.6) + rand(-0.5, 0.5), rand(0.6, 0.9), rand(0.025, 0.05));
+    if (FX.splash) FX.splash(lx, wl, lz, 0.45);
+    rippleDrop(lx, lz, 0.4, 0.12, 0.4);
+    if (AUDIO.splash) AUDIO.splash(0.4);
+    if (b && (b.water || 0) <= 0.003) showActivityHint('Bailed dry', false, 2);
+  }
+  if (ph >= 1) { B.anim = null; B.got = false; updateToolButtons(); }
+}
 function renderTools() {
   if (POST.toolsDone) { POST.toolsDone = false; return; }   // already drawn into the HDR picture
   if (!TOOL.vs || !TOOL.vm.grp || !TOOL.vm.grp.visible) return;
@@ -519,7 +552,7 @@ function updateToolButtons() {
   tb.textContent = TOOL.cur === 'hands' ? 'Tools' : TOOL_NAMES[TOOL.cur].split(' ').pop().replace(/^./, c => c.toUpperCase());
   if (PUMP.carry) { ub.hidden = !isTouch; ub.textContent = 'Place'; return; }
   ub.hidden = !(isTouch && TOOL.cur !== 'hands' && (P.mode === 'walk' || ((TOOL.cur === 'rod' || TOOL.cur === 'lantern') && P.mode !== 'tube') || (TOOL.cur === 'surfboard' && P.mode === 'swim')));
-  ub.textContent = TOOL.cur === 'lantern' ? (LIGHTS.lantern.where === 'boat' ? 'Take' : nearBoatForLantern() ? 'Hang' : LIGHTS.lantern.on ? 'Put out' : 'Light') : TOOL.cur === 'surfboard' ? 'Hop on' : TOOL.cur === 'rod' ? (FISHING.state === 'idle' ? 'Cast' : FISHING.state === 'fighting' || FISHING.state === 'bite' ? 'Reel' : FISHING.state === 'casting' ? 'Cast' : 'Reel in') : TOOL.cur === 'shovel' ? (TOOL.fill ? 'Fill' : 'Dig') : TOOL.cur === 'bucket' ? (BUCKET.full > 0.05 ? 'Pour' : 'Scoop') : (TOOL.pen ? 'Lift' : 'Draw');
+  ub.textContent = TOOL.cur === 'lantern' ? (LIGHTS.lantern.where === 'boat' ? 'Take' : nearBoatForLantern() ? 'Hang' : LIGHTS.lantern.on ? 'Put out' : 'Light') : TOOL.cur === 'surfboard' ? 'Hop on' : TOOL.cur === 'rod' ? (FISHING.state === 'idle' ? 'Cast' : FISHING.state === 'fighting' || FISHING.state === 'bite' ? 'Reel' : FISHING.state === 'casting' ? 'Cast' : 'Reel in') : TOOL.cur === 'shovel' ? (TOOL.fill ? 'Fill' : 'Dig') : TOOL.cur === 'bucket' ? (BUCKET.full > 0.05 ? 'Pour' : bailableBoat() ? 'Bail' : 'Scoop') : (TOOL.pen ? 'Lift' : 'Draw');
   ub.classList.toggle('down', TOOL.pen);
   const mb = $('t-mode'); if (mb) { mb.hidden = ub.hidden || TOOL.cur !== 'shovel'; mb.textContent = TOOL.fill ? 'Dig mode' : 'Fill mode'; }
 }

@@ -84,7 +84,7 @@ function nameTag(text, color) {
 function vehicleGhost(kind) {
   const src = kind === 'boat' ? BOATS.motor && BOATS.motor.mesh : kind === 'plane' ? PLANE.mesh : SUB.mesh;
   if (!src) return null;
-  const g = src.clone(true); g.visible = true;
+  const g = kind === 'boat' ? buildMotorboat(true) : src.clone(true); g.visible = true;
   // not your own lights and lantern: theirs are shown separately
   const drop = []; g.traverse(o => { if (o.isLight || o.userData.noGhost) drop.push(o); });
   for (const o of drop) if (o.parent) o.parent.remove(o);
@@ -175,7 +175,7 @@ const _mpv = new THREE.Vector3();
 // another player's boat: two glowing headlamps on the bow when their lights are on
 function ghostHeadlights(v, on) {
   if (!v.userData.hl) {
-    v.userData.hl = [-1, 1].map(s => { const g = glareSprite(0xfff1d8); g.scale.setScalar(0.9); g.visible = false; g.position.set(s * 0.56, 1.12, -2.3 - HULL_CG - 0.1); v.add(g); return g; });
+    v.userData.hl = [-1, 1].map(s => { const g = glareSprite(0xfff1d8); g.scale.setScalar(0.9); g.visible = false; const h = BOAT_AT.heads[s < 0 ? 0 : 1]; g.position.set(h.x + s * 0.02, h.y, h.z - HULL_CG - 0.1); v.add(g); return g; });
   }
   const night = 1 - smoothstep(0.15, 0.6, ENV.daylight);
   for (const g of v.userData.hl) { g.visible = on; g.material.opacity = 0.35 + 0.65 * night; }

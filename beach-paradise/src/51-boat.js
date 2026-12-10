@@ -1,8 +1,10 @@
 
 // ───────────────────── 16b. The motorboat ─────────────────────
-// A 6 m centre-console boat: a lofted deep-V hull in glossy gelcoat with painted stripes,
-// a teak deck, a T-top, stainless rails and an outboard whose propeller really turns.
-// Bow toward local -z, keel at y = 0, the transom at z = +2.75.
+// A 19-foot centre-console fibreglass boat with a four-stroke outboard, modelled in Blender (models/motorboat.py):
+// the hull, console, T-top, seats and fittings are one model whose engine turns with the wheel, whose propeller
+// spins with the throttle and whose fenders go away when you cast off. Where you sit, stand and walk, where the
+// lights and scuppers are come from its anchors and meta. Without the asset pack a plain stand-in boat is built.
+// Bow toward local -z, keel at y = 0, the transom at z = +2.75 (the physics below and the deck use these lines).
 const HULL = { zs: 2.75, zb: -3.05, beam: 1.12 };
 const hullT = z => (HULL.zs - z) / (HULL.zs - HULL.zb);
 function hullHalfJS(z) {
@@ -10,13 +12,20 @@ function hullHalfJS(z) {
   const b = t < 0.5 ? 1 : Math.pow(Math.max(Math.cos(((t - 0.5) / 0.5) * Math.PI / 2), 0), 0.7);
   return HULL.beam * b * (0.93 + 0.07 * smoothstep(0, 0.15, t)) + 0.02;
 }
-const HULL_GLSL = /* glsl */`float hullHalf(float z){ float t = (2.75 - z) / 5.8; if (t < 0.0 || t > 1.0) return -1.0; float b = t < 0.5 ? 1.0 : pow(max(cos((t - 0.5) / 0.5 * 1.5707963), 0.0), 0.7); return 1.12 * b * (0.93 + 0.07 * smoothstep(0.0, 0.15, t)) + 0.02; }`;
+// the planform and the sheer for the sea's shader (it hides the sea inside the hull, up to the gunwale)
+const HULL_GLSL = /* glsl */`float hullHalf(float z){ float t = (2.75 - z) / 5.8; if (t < 0.0 || t > 1.0) return -1.0; float b = t < 0.5 ? 1.0 : pow(max(cos((t - 0.5) / 0.5 * 1.5707963), 0.0), 0.7); return 1.12 * b * (0.93 + 0.07 * smoothstep(0.0, 0.15, t)) + 0.02; }
+float hullSheer(float z){ float t = clamp((2.75 - z) / 5.8, 0.0, 1.0); return 1.02 + 0.34 * t * t; }`;
 const sheerY = t => 1.02 + 0.34 * t * t;
 const keelY = t => 0.02 + 0.55 * Math.pow(t, 2.2);
-const deadrise = t => lerp(0.36, 1.05, smoothstep(0.35, 1, t));
 const DECK_Y = 0.52;
+// where things are on board, in hull coordinates (the model's anchors replace these when it is there)
+const BOAT_AT = {
+  helm: new THREE.Vector3(0, 2.02, 0.74), stand: new THREE.Vector3(0.18, DECK_Y + 0.02, 0.32), lantern: new THREE.Vector3(0, 2.42, 1.2),
+  heads: [new THREE.Vector3(-1.02, 1.12, -2.3), new THREE.Vector3(1.02, 1.12, -2.3)], scuppers: [new THREE.Vector3(-0.44, 0.5, 2.77), new THREE.Vector3(0.44, 0.5, 2.77)],
+  steerArm: 0.25, model: false,
+};
 
-// sky and sea reflected in glossy and metal surfaces (there is no environment map)
+// sky and sea reflected in glossy surfaces (there is no environment map): the stand-in boat and the water on deck
 const GLOSS_HEAD = /* glsl */`
 vec3 glossSky(vec3 d){
   vec3 c = mix(skyHaze(d), uSkyZenith, smoothstep(0.02, 0.6, d.y));
@@ -29,240 +38,64 @@ const glossLight = (k, metal) => /* glsl */`
   float sunS = pow(max(dot(Rw, uSunDir), 0.0), 700.0) * 4.0 * smoothstep(-0.05, 0.1, uSunDir.y);
   outgoingLight = outgoingLight * ${metal ? '0.35' : '1.0'} + (sky * ${k.toFixed(2)} + uSunLin * sunS * 0.2) * fr; }`;
 
-function boatMaterials() {
-  const stripeColor = /* glsl */`
-    if (vPaint > 0.5) {
-      float t = clamp((2.75 - vHull.z) / 5.8, 0.0, 1.0);
-      float ys = 1.02 + 0.34 * t * t, wl = 0.31 + 0.07 * t, y = vHull.y, e = fwidth(y) * 1.2 + 1e-4;
-      vec3 c = vec3(0.93, 0.93, 0.91);
-      c = mix(c, vec3(0.72, 0.1, 0.08), smoothstep(wl + 0.065 + e, wl + 0.065 - e, y));      // boot stripe
-      c = mix(c, vec3(0.06, 0.1, 0.19), smoothstep(wl + e, wl - e, y));                       // antifouling below the waterline
-      float sy = ys - y;
-      c = mix(c, vec3(0.04, 0.15, 0.33), smoothstep(0.12 - e, 0.12 + e, sy) * smoothstep(0.26 + e, 0.26 - e, sy)); // sheer stripe
-      c = mix(c, vec3(0.75, 0.58, 0.26), smoothstep(0.285 - e, 0.285 + e, sy) * smoothstep(0.305 + e, 0.305 - e, sy));
-      diffuseColor.rgb = c;
-    }`;
-  const hull = patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.28, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide }), {
-    key: 'boatHull',
-    vHead: 'attribute vec3 aHull; attribute float aPaint; varying vec3 vHull; varying float vPaint;',
-    vEnd: 'vHull = aHull; vPaint = aPaint;',
-    fHead: 'varying vec3 vHull; varying float vPaint;' + GLOSS_HEAD,
-    fColor: stripeColor,
-    fLight: glossLight(0.85, false),
-  });
-  const teakTex = canvasTex(512, 512, g => {
-    for (let i = 0; i < 16; i++) {
-      const v = 0.88 + Math.random() * 0.2;
-      g.fillStyle = `rgb(${Math.round(150 * v)},${Math.round(98 * v)},${Math.round(58 * v)})`; g.fillRect(i * 32, 0, 32, 512);
-      for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(70,40,20,${0.05 + Math.random() * 0.08})`; g.fillRect(i * 32 + Math.random() * 30, Math.random() * 512, 1 + Math.random() * 2, 30 + Math.random() * 120); }
-      g.fillStyle = '#1b1510'; g.fillRect(i * 32, 0, 3, 512);
+// ghost: a copy for another player's boat (no deck, no water, nothing registered)
+function buildMotorboat(ghost = false) {
+  const outerG = new THREE.Group(), grp = new THREE.Group(); grp.position.z = -HULL_CG; outerG.add(grp);
+  const u = { inner: grp, model: null };
+  const navMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const m = assetModel('motorboat', { materials: { nav_lens: navMat } });
+  if (m) {
+    grp.add(m); u.model = m; u.navMat = navMat;
+    const scr = assetMaterial('motorboat', 'screen');
+    if (scr && scr.map && !scr.emissiveMap) { scr.emissiveMap = scr.map; scr.emissive.setRGB(1, 1, 1); scr.needsUpdate = true; }
+    u.screen = scr;
+    if (!ghost) {
+      const A = n => { const a = assetAnchor('motorboat', n); return a ? a.rest.position.clone() : null; };
+      BOAT_AT.model = true;
+      for (const [k, n] of [['helm', 'helm'], ['stand', 'stand'], ['lantern', 'lantern']]) BOAT_AT[k] = A(n) || BOAT_AT[k];
+      const hl = A('headlight_l'), hr = A('headlight_r'), sl = A('scupper_l'), sr = A('scupper_r');
+      if (hl && hr) BOAT_AT.heads = [hl, hr].sort((p, q) => p.x - q.x);
+      if (sl && sr) BOAT_AT.scuppers = [sl, sr].sort((p, q) => p.x - q.x);
+      const md = assetMeta('motorboat'), mt = md && md.meta;
+      if (mt && mt.engine) BOAT_AT.steerArm = mt.engine.steer_arm;
+      if (mt) deckSetup(mt);
     }
-  });
-  teakTex.wrapS = teakTex.wrapT = THREE.RepeatWrapping;
-  const deck = patch(new THREE.MeshStandardMaterial({ map: teakTex, roughness: 0.72 }), { key: 'boatDeck' });
-  const metal = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.86, 0.87, 0.88, THREE.SRGBColorSpace), roughness: 0.18, metalness: 1 }), {
-    key: 'boatMetal', fHead: GLOSS_HEAD, fLight: glossLight(1.0, true),
-  });
-  const gloss = patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.1 }), {
-    key: 'boatGloss', fHead: GLOSS_HEAD, fLight: glossLight(0.7, false),
-  });
-  const glass = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.12, 0.2, 0.22, THREE.SRGBColorSpace), roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false }), {
-    key: 'boatGlass', fHead: GLOSS_HEAD, fLight: glossLight(1.0, false),
-  });
-  const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const nameTex = canvasTex(512, 128, g => {
-    g.clearRect(0, 0, 512, 128); g.fillStyle = '#0a2a55'; g.font = 'italic 600 74px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('Sea Breeze', 256, 58); g.fillStyle = '#b08a3e'; g.fillRect(120, 104, 272, 5);
-  });
-  const name = new THREE.MeshStandardMaterial({ map: nameTex, transparent: true, roughness: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-  return { hull, deck, metal, gloss, glass, glow, name, soft: propMat };
+  } else buildStandInBoat(grp, u, navMat);
+  if (!ghost) u.water = bilgeWaterMesh(grp);
+  outerG.userData = u;
+  return outerG;
 }
-
-// loft a surface through rows of points (one row per hull station)
-function loft(rows, paint, flip = false) {
-  const cols = rows[0].length, pos = [], idx = [];
-  for (const r of rows) for (const p of r) pos.push(p[0], p[1], p[2]);
-  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < cols - 1; j++) {
-    const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1;
-    if (flip) idx.push(a, b, c, b, d, c); else idx.push(a, c, b, b, c, d);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
-  return finishBoatGeo(g, paint, [0.93, 0.93, 0.91]);
-}
-function finishBoatGeo(g, paint, color = [0.93, 0.93, 0.91]) {
-  g = g.index ? g.toNonIndexed() : g;
-  const n = g.attributes.position.count;
-  g.setAttribute('aHull', new THREE.BufferAttribute(g.attributes.position.array.slice(), 3));
-  g.setAttribute('aPaint', new THREE.BufferAttribute(new Float32Array(n).fill(paint ? 1 : 0), 1));
-  if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
-  if (!g.attributes.color) { const c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.set(color, i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
-  return g;
-}
-const withHullAttrs = g => finishBoatGeo(g, false);
-function mergeBoat(list) {
-  return mergeGeos(list.map(p => {
-    const q = new THREE.BufferGeometry(); const n = p.attributes.position.count;
-    for (const nm of ['position', 'normal', 'color', 'uv']) q.setAttribute(nm, p.attributes[nm]);
-    q.setAttribute('aHull', p.attributes.aHull || new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    q.setAttribute('aPaint', p.attributes.aPaint || new THREE.BufferAttribute(new Float32Array(n), 1));
-    return q;
-  }));
-}
-function tube(points, r, color, closed = false) {
-  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)), closed);
-  return prep(new THREE.TubeGeometry(curve, Math.max(8, points.length * 6), r, 7, closed), color);
-}
-
-function buildMotorboat() {
-  const M = boatMaterials();
-  const N = 44, outer = [], top = [[], []];
-  const stations = [];
+// the boat without the asset pack: a plain hull, a deck, a console and an outboard, so the game still plays
+function buildStandInBoat(grp, u, navMat) {
+  const N = 24, outer = [], parts = [], white = [0.92, 0.92, 0.9];
   for (let i = 0; i <= N; i++) {
     const t = Math.min(i / N, 0.999), z = HULL.zs - t * (HULL.zs - HULL.zb), hb = Math.max(0.02, hullHalfJS(z));
-    const yk = keelY(t), dr = deadrise(t), ys = sheerY(t);
-    const yc = yk + dr * 0.84 * hb;
-    stations.push({ t, z, hb, yk, yc, ys });
-    const half = [[0.3, yk + dr * 0.3 * hb * 0.93], [0.6, yk + dr * 0.6 * hb * 0.96], [0.84, yc], [0.9, yc + 0.018]];
-    const row = [];
-    for (let k = half.length - 1; k >= 0; k--) row.push([-half[k][0] * hb, half[k][1], z]);
-    row.push([0, yk, z]);
-    for (const h of half) row.push([h[0] * hb, h[1], z]);
-    outer.push(row);
-    for (const s of [-1, 1]) top[s < 0 ? 0 : 1].push([[s * 0.9 * hb, yc + 0.018, z], [s * 0.975 * hb, lerp(yc, ys, 0.5), z], [s * hb, ys, z]]);
+    const yk = keelY(t), ys = sheerY(t), yc = yk + 0.84 * hb * lerp(0.36, 1.05, smoothstep(0.35, 1, t));
+    outer.push([[-hb, ys, z], [-0.84 * hb, yc, z], [0, yk, z], [0.84 * hb, yc, z], [hb, ys, z]]);
   }
-  const H = []; // glossy hull parts
-  H.push(loft(outer, true), loft(top[0], true, true), loft(top[1], true));
-  // the inside of the topsides, the gunwale cap and the foredeck
-  const inner = [[], []], cap = [[], []], fore = [];
-  for (const st of stations) {
-    if (st.t > 0.8) continue;
-    for (const s of [-1, 1]) {
-      const xi = s * Math.max(0.05, st.hb - 0.08);
-      inner[s < 0 ? 0 : 1].push([[xi, DECK_Y, st.z], [xi, st.ys - 0.03, st.z]]);
-      cap[s < 0 ? 0 : 1].push([[xi, st.ys - 0.03, st.z], [s * st.hb, st.ys, st.z]]);
-    }
-  }
-  for (const st of stations) if (st.t >= 0.76) fore.push([[-st.hb, st.ys, st.z], [0, st.ys + 0.03, st.z], [st.hb, st.ys, st.z]]);
-  H.push(loft(inner[0], false), loft(inner[1], false, true), loft(cap[0], false), loft(cap[1], false, true), loft(fore, false, true));
-  // bulkhead closing the cockpit at the foredeck
-  { const st = stations.find(s => s.t > 0.8); const w = Math.max(0.05, st.hb - 0.08); H.push(withHullAttrs(bx(2 * w, st.ys - DECK_Y, 0.04, [0.93, 0.93, 0.91], 0, (st.ys + DECK_Y) / 2, st.z))); }
-  // transom: a flat face closing the stern
-  {
-    const st = stations[0], ring = [...outer[0], ...top[1][0].slice(1)].map(p => [p[0], p[1]]);
-    const left = top[0][0].slice(1).reverse().map(p => [p[0], p[1]]);
-    const outline = [...left, ...ring];
-    const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
-    const g = new THREE.ShapeGeometry(shape); g.translate(0, 0, st.z);
-    H.push(finishBoatGeo(g, true));
-    const motorWell = bx(0.6, 0.35, 0.04, [0.93, 0.93, 0.91], 0, 0.82, st.z - 0.02); H.push(withHullAttrs(motorWell));
-  }
-  // console, leaning post, stern bench, casting platform: moulded in the same gelcoat
-  const gel = [0.94, 0.94, 0.92], soft = [], metal = [], glowP = [], dark = [];
-  H.push(withHullAttrs(bx(0.86, 0.7, 0.72, gel, 0, DECK_Y + 0.35, -0.5)));
-  H.push(withHullAttrs(bx(0.86, 0.32, 0.34, gel, 0, DECK_Y + 0.84, -0.73)));
-  const dashM = new THREE.Matrix4().makeRotationX(0.62).premultiply(new THREE.Matrix4().makeTranslation(0, DECK_Y + 0.86, -0.32));
-  const onDash = (g, u, v, lift = 0) => { g.translate(u, lift, v); g.applyMatrix4(dashM); return g; };
-  H.push(withHullAttrs(onDash(prep(new THREE.BoxGeometry(0.86, 0.06, 0.52), gel), 0, 0)));
-  dark.push(onDash(prep(new THREE.BoxGeometry(0.7, 0.012, 0.36), [0.06, 0.065, 0.07]), 0, 0, 0.035));
-  for (const u of [-0.2, 0.2]) { dark.push(onDash(prep(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 20), [0.75, 0.75, 0.77]), u, -0.08, 0.042)); glowP.push(onDash(prep(new THREE.CylinderGeometry(0.05, 0.05, 0.01, 20), [0.85, 0.92, 0.95]), u, -0.08, 0.047)); }
-  glowP.push(onDash(prep(new THREE.BoxGeometry(0.28, 0.008, 0.16), [0.1, 0.42, 0.55]), 0, 0.07, 0.044));
-  H.push(withHullAttrs(bx(0.74, 0.5, 0.34, gel, 0, DECK_Y + 0.25, 0.78)));
-  soft.push(bx(0.8, 0.16, 0.34, [0.9, 0.86, 0.76], 0, DECK_Y + 0.6, 0.8), bx(0.8, 0.42, 0.1, [0.9, 0.86, 0.76], 0, DECK_Y + 0.9, 0.98, 0.12));
-  soft.push(bx(0.82, 0.03, 0.36, [0.05, 0.16, 0.33], 0, DECK_Y + 0.69, 0.8));
-  H.push(withHullAttrs(bx(1.7, 0.38, 0.55, gel, 0, DECK_Y + 0.19, 2.32)));
-  soft.push(bx(1.66, 0.12, 0.52, [0.9, 0.86, 0.76], 0, DECK_Y + 0.44, 2.32), bx(1.66, 0.36, 0.1, [0.9, 0.86, 0.76], 0, DECK_Y + 0.66, 2.58, -0.15));
-  // cooler seat in front of the console
-  H.push(withHullAttrs(bx(0.75, 0.42, 0.42, gel, 0, DECK_Y + 0.21, -1.25)));
-  soft.push(bx(0.78, 0.09, 0.45, [0.9, 0.86, 0.76], 0, DECK_Y + 0.46, -1.25));
-  // T-top: stainless frame and a navy canvas top
-  for (const s of [-1, 1]) {
-    metal.push(tube([[s * 0.4, DECK_Y + 0.02, -0.82], [s * 0.48, 1.6, -0.75], [s * 0.6, 2.42, -0.48]], 0.022, [1, 1, 1]));
-    metal.push(tube([[s * 0.4, DECK_Y + 0.02, -0.2], [s * 0.5, 1.6, 0.15], [s * 0.6, 2.42, 1.2]], 0.022, [1, 1, 1]));
-    metal.push(tube([[s * 0.6, 2.43, -0.5], [s * 0.62, 2.46, 0.35], [s * 0.6, 2.43, 1.22]], 0.02, [1, 1, 1]));
-  }
-  metal.push(tube([[-0.6, 2.43, -0.5], [0, 2.45, -0.52], [0.6, 2.43, -0.5]], 0.02, [1, 1, 1]), tube([[-0.6, 2.43, 1.22], [0, 2.45, 1.24], [0.6, 2.43, 1.22]], 0.02, [1, 1, 1]));
-  soft.push(bx(1.42, 0.05, 1.88, [0.05, 0.14, 0.3], 0, 2.5, 0.36));
-  dark.push(bx(0.42, 0.1, 0.3, [0.08, 0.08, 0.09], 0, 2.42, 0.25));
-  glowP.push(bx(1.2, 0.012, 0.02, [0.55, 0.75, 1.0], 0, 2.47, -0.42));
-  // bow rails on stanchions, grab rails aft
-  for (const s of [-1, 1]) {
-    const pts = [];
-    for (const st of stations) if (st.t >= 0.5) pts.push([s * Math.max(0.03, st.hb - 0.06), st.ys + 0.3, st.z]);
-    pts.push([0, sheerY(0.995) + 0.3, HULL.zb + 0.12]);
-    metal.push(tube(pts.filter((_, i) => i % 3 === 0 || i === pts.length - 1), 0.016, [1, 1, 1]));
-    for (const st of stations) if (st.t >= 0.5 && Math.round(st.t * N) % 5 === 0) metal.push(prep(new THREE.CylinderGeometry(0.012, 0.014, 0.3, 6).translate(s * Math.max(0.03, st.hb - 0.06), st.ys + 0.15, st.z), [1, 1, 1]));
-    metal.push(tube([[s * 0.98, 1.05, 2.5], [s * 0.98, 1.22, 2.2], [s * 0.98, 1.05, 1.9]], 0.014, [1, 1, 1]));
-    // cleats and rub rail
-    metal.push(prep(new THREE.BoxGeometry(0.04, 0.03, 0.16).translate(s * 0.98, 1.04, 0.6), [1, 1, 1]), prep(new THREE.BoxGeometry(0.04, 0.03, 0.16).translate(s * 0.4, sheerY(0.9) + 0.02, -2.2), [1, 1, 1]));
-    const rub = []; for (const st of stations) if (st.t < 0.99) rub.push([s * (st.hb + 0.012), st.ys - 0.02, st.z]);
-    dark.push(tube(rub.filter((_, i) => i % 2 === 0), 0.02, [0.12, 0.13, 0.15]));
-  }
-  // navigation lights: red to port, green to starboard, white all-round on the T-top
-  const bowSt = stations.find(s => s.t > 0.86);
-  glowP.push(prep(new THREE.BoxGeometry(0.04, 0.06, 0.12).translate(-bowSt.hb - 0.02, bowSt.ys - 0.05, bowSt.z), [1.0, 0.12, 0.08]));
-  glowP.push(prep(new THREE.BoxGeometry(0.04, 0.06, 0.12).translate(bowSt.hb + 0.02, bowSt.ys - 0.05, bowSt.z), [0.1, 1.0, 0.3]));
-  metal.push(prep(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6).translate(0, 2.68, 1.15), [1, 1, 1]));
-  glowP.push(prep(new THREE.SphereGeometry(0.035, 10, 8).translate(0, 2.86, 1.15), [1, 1, 0.95]));
-  // the outboard
-  const eng = [], engG = [];
-  engG.push(prep(new THREE.CapsuleGeometry(0.22, 0.36, 6, 18).rotateX(Math.PI / 2).scale(1.0, 1.3, 1.0).translate(0, 1.36, 3.06), [0.95, 0.95, 0.95]));
-  engG.push(prep(new THREE.BoxGeometry(0.4, 0.05, 0.5).translate(0, 1.66, 3.1), [0.2, 0.21, 0.23]));
-  engG.push(prep(new THREE.BoxGeometry(0.5, 0.26, 0.72).translate(0, 1.0, 3.06), [0.18, 0.19, 0.21]));
-  engG.push(prep(new THREE.BoxGeometry(0.52, 0.04, 0.74).translate(0, 1.14, 3.06), [0.75, 0.12, 0.1]));
-  eng.push(prep(new THREE.BoxGeometry(0.22, 0.62, 0.36).translate(0, 0.56, 3.1), [0.16, 0.17, 0.19]));
-  eng.push(prep(new THREE.BoxGeometry(0.46, 0.025, 0.46).translate(0, 0.2, 3.12), [0.16, 0.17, 0.19]));
-  eng.push(prep(new THREE.CylinderGeometry(0.075, 0.075, 0.44, 12).rotateX(Math.PI / 2).translate(0, 0.05, 3.1), [0.16, 0.17, 0.19]));
-  eng.push(prep(new THREE.ConeGeometry(0.075, 0.14, 12).rotateX(-Math.PI / 2).translate(0, 0.05, 2.82), [0.16, 0.17, 0.19]));
-  eng.push(prep(new THREE.BoxGeometry(0.03, 0.24, 0.16).translate(0, -0.11, 3.14), [0.16, 0.17, 0.19]));
-  eng.push(prep(new THREE.BoxGeometry(0.32, 0.22, 0.2).translate(0, 0.9, 2.86), [0.2, 0.21, 0.23]));
-  // fenders for when it's tied up
-  const fend = [];
-  for (const z of [-1.1, 0.4, 1.8]) {
-    fend.push(prep(new THREE.CapsuleGeometry(0.09, 0.32, 4, 12).translate(1.17, 0.62, z), [0.95, 0.95, 0.94]));
-    fend.push(prep(new THREE.CylinderGeometry(0.005, 0.005, 0.32, 4).translate(1.1, 0.95, z), C.rope));
-  }
-  // assemble
-  const outerG = new THREE.Group(), grp = new THREE.Group(); grp.position.z = -HULL_CG; outerG.add(grp);
-  const mk = (geo, mat, cast = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; grp.add(m); return m; };
-  mk(mergeBoat(H), M.hull);
-  { // teak cockpit floor
-    const pts = []; for (const st of stations) if (st.t <= 0.8) pts.push([st.hb - 0.08, st.z]);
+  const pos = [], idx = [], cols = 5;
+  for (const r of outer) for (const q of r) pos.push(q[0], q[1], q[2]);
+  for (let i = 0; i < N; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = a + 1, c = a + cols, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const hull = new THREE.BufferGeometry(); hull.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hull.setIndex(idx); hull.computeVertexNormals();
+  parts.push(prep(hull, white));
+  { // transom and deck
+    const r = outer[0], sh = new THREE.Shape(r.map(q => new THREE.Vector2(q[0], q[1])));
+    parts.push(prep(new THREE.ShapeGeometry(sh).translate(0, 0, HULL.zs), white));
+    const pts = []; for (let i = 0; i <= N; i++) { const z = HULL.zs - 0.03 - i / N * (HULL.zs - DECK_FORE); pts.push([Math.max(0.05, hullHalfJS(z) - 0.1), z]); }
     const shape = new THREE.Shape([...pts.map(([x, z]) => new THREE.Vector2(x, -z)), ...pts.slice().reverse().map(([x, z]) => new THREE.Vector2(-x, -z))]);
-    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2); g.translate(0, DECK_Y, 0);
-    const pa = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < pa.count; i++) uv.setXY(i, pa.getX(i) / 1.12, pa.getZ(i) / 1.6);
-    g.computeVertexNormals(); const nn = g.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
-    mk(g, M.deck, false);
+    parts.push(prep(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, DECK_Y, 0), [0.85, 0.84, 0.8]));
   }
-  mk(mergeGeos(soft.map(stripGeo)), M.soft);
-  mk(mergeGeos(dark.map(stripGeo)), propMat);
-  mk(mergeGeos(metal.map(stripGeo)), M.metal);
-  mk(mergeGeos(engG.map(stripGeo)), M.gloss);
-  mk(mergeGeos(eng.map(stripGeo)), propMat);
-  const glowMesh = mk(mergeGeos(glowP.map(stripGeo)), M.glow, false);
-  const fenders = mk(mergeGeos(fend.map(stripGeo)), propMat);
-  // windscreen
-  const ws = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.4, 28, 1, true, Math.PI - 1.0, 2.0), M.glass);
-  ws.position.set(0, DECK_Y + 1.18, -0.38); ws.renderOrder = 7; grp.add(ws);
-  { const fr = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.012, 6, 28, 2.0).rotateX(Math.PI / 2).rotateY(Math.PI / 2 + 1.0), M.metal); fr.position.set(0, DECK_Y + 1.38, -0.38); grp.add(fr); }
-  // the transom name
-  const nm = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.25), M.name); nm.position.set(0, 0.66, HULL.zs + 0.006); grp.add(nm);
-  // steering wheel on the dash, a throttle lever and the spinning propeller
-  const wheel = new THREE.Group();
-  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.013, 8, 32), M.metal));
-  for (let i = 0; i < 3; i++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.012, 0.01).translate(0.075, 0, 0), M.metal); sp.rotation.z = i * TAU / 3; wheel.add(sp); }
-  wheel.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.05, 12).rotateX(Math.PI / 2), M.gloss));
-  wheel.position.set(0, DECK_Y + 0.96, -0.25); wheel.rotation.set(-0.95, 0, 0); grp.add(wheel);
-  const throttle = new THREE.Group(); throttle.position.set(0.47, DECK_Y + 0.82, -0.45);
-  throttle.add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.03).translate(0, 0.1, 0), M.metal));
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), propMat); knob.position.y = 0.2; throttle.add(knob);
-  grp.add(throttle);
-  const prop = new THREE.Group(); prop.position.set(0, 0.05, 3.36);
-  for (let i = 0; i < 3; i++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.15, 0.01).translate(0, 0.085, 0), M.metal); bl.rotation.y = 0.5; const h = new THREE.Group(); h.rotation.z = i * TAU / 3; h.add(bl); prop.add(h); }
-  prop.add(new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.09, 10).rotateX(Math.PI / 2), M.metal));
-  grp.add(prop);
-  outerG.userData = { wheel, throttle, prop, fenders, glow: glowMesh, glowMat: M.glow, inner: grp };
-  return outerG;
+  for (const b of DECK_BOXES) parts.push(bx(2 * b.hx, b.h, b.z1 - b.z0, white, 0, DECK_Y + b.h / 2, (b.z0 + b.z1) / 2));
+  parts.push(bx(0.42, 0.62, 0.5, [0.16, 0.17, 0.19], 0, 1.2, 3.05), bx(0.16, 0.9, 0.26, [0.16, 0.17, 0.19], 0, 0.5, 3.08));
+  parts.push(bx(0.04, 0.06, 0.12, [1, 0.12, 0.08], -0.62, 1.3, -2.45), bx(0.04, 0.06, 0.12, [0.1, 1, 0.3], 0.62, 1.3, -2.45));
+  const g = mergeGeos(parts.map(stripGeo)), mesh = new THREE.Mesh(g, propMatDouble); mesh.castShadow = mesh.receiveShadow = true; grp.add(mesh);
+  const wheel = new THREE.Group(); wheel.position.set(0, DECK_Y + 0.98, -0.2); wheel.rotation.x = -0.95; grp.add(wheel);
+  wheel.add(new THREE.Mesh(prep(new THREE.TorusGeometry(0.16, 0.014, 6, 24), [0.8, 0.8, 0.82]), propMat));
+  const throttle = new THREE.Group(); throttle.position.set(0.47, DECK_Y + 0.82, -0.45); grp.add(throttle);
+  throttle.add(new THREE.Mesh(prep(new THREE.BoxGeometry(0.04, 0.2, 0.03).translate(0, 0.1, 0), [0.2, 0.2, 0.22]), propMat));
+  const prop = new THREE.Group(); prop.position.set(0, 0.06, 3.2); grp.add(prop);
+  for (let i = 0; i < 3; i++) prop.add(new THREE.Mesh(prep(new THREE.BoxGeometry(0.07, 0.15, 0.01).translate(0, 0.085, 0).rotateY(0.5).rotateZ(i * TAU / 3), [0.7, 0.7, 0.72]), propMat));
+  Object.assign(u, { wheel, throttle, prop });
 }
 function stripGeo(p) { const q = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color', 'uv']) q.setAttribute(n, p.attributes[n]); return q; }
 
@@ -274,16 +107,22 @@ const HULL_CG = (() => { let a = 0, m = 0; for (const p of HULL_PTS0) { const s 
 const BUOY_K = 9.8 / HULL_PTS0.reduce((a, p) => a + Math.max(0, REST_WL - p[1]), 0);
 const HULL_PTS = HULL_PTS0.map(([x, y, z]) => [x, y, z - HULL_CG]); // relative to the centre of gravity
 const BUOY_C = 1.6, I_PITCH = 2.6, I_ROLL = 0.55;
+// Water shipped over the gunwale (see boatSwamp): b.water 0..1 of what the cockpit holds before she's awash. It weighs
+// her down (she floats lower and answers slower), runs to the low side (she lists) and to the low end.
+const SWAMP_M = 1.5;                 // the weight of a full cockpit, in boat weights
 function boatPhysics(b, dt, thr) {
   const t = U.uTime.value;
   if (!b.hPrev) { b.hPrev = new Float32Array(HULL_PTS.length); b.hInit = false; b.pv = 0; b.rv = 0; b.vy = b.vy || 0; b.airT = 0; b.dvx = 0; b.dvz = 0; }
-  const sp = Math.abs(b.speed || 0);
+  if (!b.sw) b.sw = { sx: 0, sz: 0, vx: 0, vz: 0, list: 1, hinted: false, hitT: 0, ship: 0, drain: 0 };
+  const sp = Math.abs(b.speed || 0), wf = b.water || 0, mw = SWAMP_M * wf, mass = 1 + mw;
   const subN = 3, h = dt / subN;
   const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
   // the river's current or a tsunami's flood carries the boat along
   const w0 = b.airT < 0.5 ? waterAt(b.x, b.z) : null;
   const fx0 = w0 ? (w0.fx || 0) : 0, fz0 = w0 ? (w0.fz || 0) : 0, moving = Math.abs(fx0) + Math.abs(fz0) > 0.05;
   b.dvx = damp(b.dvx, fx0 * 0.85, moving ? 1.0 : 2.5, dt); b.dvz = damp(b.dvz, fz0 * 0.85, moving ? 1.0 : 2.5, dt);
+  // where the water on deck lies: its centre moves with the slope of its surface (to the low side, the low end)
+  const cwx = clamp(b.sw.sx * 1.1, -0.42, 0.42), cwz = clamp(b.sw.sz * 2.2, -1.4, 1.4) + 0.15;
   let wet = 0, bowSub = 0;
   for (let k = 0; k < subN; k++) {
     let ay = -9.8, ap = 0, ar = 0; wet = 0;
@@ -299,15 +138,17 @@ function boatPhysics(b, dt, thr) {
       wet++;
       if (i === 0) bowSub = sub;
       const vrel = b.vy - lz * b.pv + lx * b.rv - wvy;
-      const a = BUOY_K * (Math.min(sub, 0.9) + 3 * Math.max(sub - 0.6, 0) ** 2) - BUOY_C * vrel;
+      const a = (BUOY_K * (Math.min(sub, 0.9) + 3 * Math.max(sub - 0.6, 0) ** 2) - BUOY_C * vrel) / mass;
       ay += a; ap += a * -lz / I_PITCH; ar += a * lx / I_ROLL;
     }
     if (wet) {
-      const plane = smoothstep(3, 12, sp);
+      const plane = smoothstep(3, 12, sp) * (1 - 0.7 * wf);
       ay += plane * 3.2;
-      ap += (smoothstep(2.5, 6, sp) - 0.75 * smoothstep(7, 13, sp)) * 1.6 + thr * 0.5 + plane * 0.25;
-      ar += (b.yawRate || 0) * Math.min(sp, 14) * 0.13;
+      ap += ((smoothstep(2.5, 6, sp) - 0.75 * smoothstep(7, 13, sp)) * 1.6 + thr * 0.5 + plane * 0.25) / mass;
+      ar += (b.yawRate || 0) * Math.min(sp, 14) * 0.13 / mass;
     }
+    // the weight of the water where it lies, and a list to one side once there's a lot of it
+    if (mw > 0.001) { ap += 9.8 * mw * cwz / (I_PITCH * mass) * 0.35; ar += (-9.8 * mw * cwx / I_ROLL * 0.35 + b.sw.list * wf * 4.5) / mass; }
     b.vy += ay * h; b.pv += ap * h; b.rv += ar * h;
     if (!wet) { b.pv *= Math.exp(-0.4 * h); b.rv *= Math.exp(-0.8 * h); }
     b.y += b.vy * h; b.pitch += b.pv * h; b.roll += b.rv * h;
@@ -331,6 +172,7 @@ function boatPhysics(b, dt, thr) {
     }
     b.airT = 0;
   }
+  boatSwamp(b, dt, t);
   b.mesh.position.set(b.x, b.y, b.z); b.mesh.rotation.set(b.pitch, b.yaw, b.roll, 'YXZ');
 }
 // the water under a point of the hull: the sea, the river, the pools or the spring
@@ -343,19 +185,130 @@ function boatWaterLevel(x, z, t) {
 function returnBoat() {
   const b = BOATS.motor; if (!b) return;
   b.x = b.home.x; b.z = b.home.z; b.yaw = b.home.yaw; b.speed = 0; b.yawRate = 0; b.vy = 0; b.pv = b.rv = 0; b.dvx = b.dvz = 0; b.pitch = b.roll = 0;
-  b.y = oceanHeight(b.x, b.z, U.uTime.value) - REST_WL; b.hInit = false;
+  b.y = oceanHeight(b.x, b.z, U.uTime.value) - REST_WL; b.hInit = false; b.water = 0;
+  if (b.sw) { b.sw.sx = b.sw.sz = b.sw.vx = b.sw.vz = 0; }
 }
-// moving parts, lights and the water mask, every frame
+
+// ---- swamping: stuff the bow into a wave and the sea comes aboard ----
+// Points along the gunwale (x, z in hull coordinates, how much water a metre of submergence lets in): where green
+// water comes over. Only a hard nose-dive (or a wave breaking over the stern of a boat already low) puts them under.
+const SHEER_PTS = [[0, -2.8, 1.0], [-0.55, -2.0, 0.6], [0.55, -2.0, 0.6], [-1.05, 2.55, 0.35], [1.05, 2.55, 0.35]].map(([x, z, k]) => [x, sheerY(hullT(z)) - 0.02, z - HULL_CG, k]);
+const SWAMP_DEPTH = 0.24;     // how deep the water stands on the cockpit sole when b.water = 1
+const SWAMP_ZC = 0.1;         // the middle of the cockpit, in hull z
+function boatSwamp(b, dt, t) {
+  const S = b.sw, sp = Math.abs(b.speed || 0), c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+  let ship = 0;
+  if (b.airT <= 0) for (const [lx, ly, lz, k] of SHEER_PTS) {
+    const y = b.y + ly - lz * b.pitch + lx * b.roll, sub = boatWaterLevel(b.x + lx * c + lz * s, b.z - lx * s + lz * c, t) - y;
+    if (sub > 0.03) ship += Math.min(sub - 0.03, 0.8) * k;
+  }
+  S.ship = ship;
+  const w0 = b.water || 0;
+  let w = w0 + ship * (1.4 + sp * 0.16) * dt;
+  // the scuppers drain her: a trickle at rest, fast once she's moving and the stern lifts
+  const drain = w > 0 ? 0.012 + 0.2 * smoothstep(3.5, 9, sp) : 0;
+  w = clamp(w - drain * dt, 0, 1);
+  b.water = w; S.drain = drain * (w > 0.003 ? 1 : 0);
+  if (ship > 0.02) b.speed *= 1 - Math.min(0.5, ship * 1.2) * dt * 3;    // the sea coming aboard stops her
+  // the surface of the water on deck: level in the world, so tilted in the boat, and lagging behind (sloshing)
+  const acc = S.spPrev === undefined ? 0 : (b.speed - S.spPrev) / Math.max(dt, 1e-3); S.spPrev = b.speed;
+  const ex = -b.roll + clamp((b.yawRate || 0) * sp * 0.012, -0.12, 0.12), ez = b.pitch + clamp(acc * 0.012, -0.08, 0.08);
+  S.vx += ((ex - S.sx) * 7.5 - S.vx * 1.1) * dt; S.vz += ((ez - S.sz) * 1.9 - S.vz * 0.55) * dt;
+  if (ship > 0.02) S.vz -= ship * 1.5 * dt;                                // it pours in over the bow and runs aft
+  S.sx = clamp(S.sx + S.vx * dt, -0.5, 0.5); S.sz = clamp(S.sz + S.vz * dt, -0.3, 0.3);
+  if (w0 < 0.003 && w >= 0.003) S.list = rng() < 0.5 ? -1 : 1;           // she settles to one side or the other
+  // the moment she ships it: a wall of water over the bow, onto whoever is aboard
+  S.hitT = Math.max(0, S.hitT - dt);
+  if (ship > 0.05 && S.hitT <= 0 && b.mesh) {
+    S.hitT = 0.9;
+    const k = clamp(ship * 1.6 + sp / 14, 0.3, 1.6), fx = -s, fz = -c, bowD = 2.6 + HULL_CG;
+    if (FX.splash) { FX.splash(b.x + fx * bowD, b.y + 1.2, b.z + fz * bowD, 1.2 * k); FX.splash(b.x + fx * (bowD - 1.2), b.y + 1.1, b.z + fz * (bowD - 1.2), 0.8 * k); }
+    for (let i = 0; i < 40 * k * Q.particles; i++) sprayDrop(b.x + fx * (bowD - rand(0, 1.4)) + rand(-0.6, 0.6), b.y + 1.2 + rand(0, 0.4), b.z + fz * (bowD - rand(0, 1.4)) + rand(-0.6, 0.6), -fx * rand(1, 4) + rand(-1, 1), rand(1.5, 4), -fz * rand(1, 4) + rand(-1, 1), rand(0.6, 1.1), rand(0.04, 0.09));
+    if (AUDIO.splash) AUDIO.splash(Math.min(1.4, 0.6 + k * 0.5));
+    boatSwampHitsPlayer(b, k, fx, fz);
+  }
+  // the scuppers spitting it out over the stern
+  if (S.drain > 0.05 && w > 0.01 && rng() < dt * 30 * Q.particles) {
+    const sc = BOAT_AT.scuppers[rng() < 0.5 ? 0 : 1], fx = -s, fz = -c;
+    const lx = sc.x, lz = sc.z - HULL_CG, wy = b.y + sc.y - lz * b.pitch + lx * b.roll;
+    sprayDrop(b.x + lx * c + lz * s, wy, b.z - lx * s + lz * c, -fx * (1.2 + sp * 0.4) + rand(-0.3, 0.3), rand(0.2, 0.9), -fz * (1.2 + sp * 0.4) + rand(-0.3, 0.3), 0.5, rand(0.03, 0.05));
+  }
+  // the first time: what to do about it
+  if (w > 0.06 && !S.hinted && (b.driving || DECK.boat === b)) { S.hinted = true; showActivityHint('Water on deck: scoop it out with the bucket or drive fast to drain it', false, 7); }
+}
+// on deck when she ships it: soaked, knocked down, and if it was violent, over the side
+function boatSwampHitsPlayer(b, k, fx, fz) {
+  const onDeck = DECK.boat === b && P.mode === 'walk', aboard = onDeck || (b.driving && P.mode === 'boat');
+  if (!aboard) return;
+  if (FX.lens) FX.lens(Math.round(14 + k * 22));
+  P.shake = Math.max(P.shake || 0, Math.min(1, 0.4 + k * 0.4));
+  if (!onDeck) return;
+  P.stumble = 1; P.onGround = false;
+  const side = rng() < 0.5 ? -1 : 1, violent = k > 1.05;
+  P.vel.x += -fx * (2 + k * 2.5) + fz * side * (violent ? 3.4 : 0.6);
+  P.vel.z += -fz * (2 + k * 2.5) - fx * side * (violent ? 3.4 : 0.6);
+  P.vel.y += violent ? 3.6 : 1.4;
+  if (violent) showActivityHint('Washed off your feet!', false, 2.5);
+}
+// the water sloshing about on deck: a sheet over the cockpit whose height is worked out in the vertex shader
+function bilgeWaterMesh(grp) {
+  const NZ = 30, NX = 12, z0 = -2.6, z1 = 2.7, pos = [], idx = [];
+  for (let i = 0; i <= NZ; i++) {
+    const z = lerp(z0, z1, i / NZ), hw = Math.max(0.05, hullHalfJS(z) - 0.15 - 0.1 * smoothstep(1.2, 2.7, z) * 0);
+    for (let j = 0; j <= NX; j++) pos.push((j / NX * 2 - 1) * hw, 0, z);
+  }
+  for (let i = 0; i < NZ; i++) for (let j = 0; j < NX; j++) { const a = i * (NX + 1) + j, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, DECK_Y, 0), 3.2);
+  const uni = { uBwLvl: { value: DECK_Y }, uBwS: { value: new THREE.Vector2() }, uBwRip: { value: 0 } };
+  const mat = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.05, 0.16, 0.15, THREE.SRGBColorSpace), roughness: 0.06, metalness: 0, transparent: true, depthWrite: false }), {
+    key: 'bilge', uniforms: uni,
+    vHead: 'uniform float uBwLvl; uniform vec2 uBwS; uniform float uBwRip; varying float vBwD;',
+    vBegin: `float bwr = uBwRip * (sin(position.x * 7.0 + position.z * 3.0 + uTime * 5.3) + sin(position.z * 5.0 - position.x * 2.0 - uTime * 4.1)) * 0.5;
+      transformed.y = uBwLvl + uBwS.x * position.x + uBwS.y * (position.z - ${SWAMP_ZC.toFixed(2)}) + bwr; vBwD = transformed.y - ${DECK_Y.toFixed(2)};`,
+    vNormal: 'objectNormal = normalize(vec3(-uBwS.x, 1.0, -uBwS.y) + vec3(cos(position.x * 7.0 + position.z * 3.0 + uTime * 5.3) * uBwRip * 3.0, 0.0, cos(position.z * 5.0 - position.x * 2.0 - uTime * 4.1) * uBwRip * 2.0));',
+    fHead: 'varying float vBwD;' + GLOSS_HEAD,
+    fColor: `if (vBwD < 0.004) discard;
+      diffuseColor.rgb = mix(vec3(0.35, 0.42, 0.38), diffuseColor.rgb, smoothstep(0.0, 0.12, vBwD));
+      diffuseColor.a = 0.25 + 0.55 * smoothstep(0.0, 0.16, vBwD);`,
+    fLight: glossLight(0.9, false),
+  });
+  const mesh = new THREE.Mesh(g, mat); mesh.visible = false; mesh.renderOrder = 6; mesh.layers.set(2); mesh.userData.layerSet = true; mesh.userData.noGhost = true;
+  mesh.userData.uni = uni; grp.add(mesh);
+  return mesh;
+}
+// moving parts, lights, the water on deck and the sea's mask, every frame
 function updateMotorboatParts(b, dt, thr, steer) {
   const u = b.mesh.userData;
   b.wheelA = damp(b.wheelA || 0, b.driving ? -steer * 2.4 : 0, 6, dt);
-  u.wheel.rotation.z = b.wheelA;
-  u.throttle.rotation.x = damp(u.throttle.rotation.x, b.driving ? -thr * 0.7 : 0, 8, dt);
-  b.propA = (b.propA || 0) + dt * (b.driving ? 8 + Math.abs(thr) * 70 + Math.abs(b.speed) * 2.5 : 0) * Math.sign(b.speed || 1);
-  u.prop.rotation.z = b.propA;
-  u.fenders.visible = !b.driving && Math.hypot(b.x - b.home.x, b.z - b.home.z) < 3;
-  const night = 1 - smoothstep(0.2, 0.55, ENV.daylight);
-  u.glowMat.color.setScalar(0.45 + night * 1.6);
+  b.engA = damp(b.engA || 0, b.driving ? steer * 0.5 : 0, 3.5, dt);         // the outboard swings with the wheel
+  b.thrA = damp(b.thrA || 0, b.driving ? thr * 0.7 : 0, 8, dt);
+  b.propA = ((b.propA || 0) + dt * (b.driving ? 8 + Math.abs(thr) * 70 + Math.abs(b.speed) * 2.5 : 0) * Math.sign(b.speed || 1)) % (TAU * 64);
+  const night = 1 - smoothstep(0.2, 0.55, ENV.daylight), home = Math.hypot(b.x - b.home.x, b.z - b.home.z) < 3;
+  if (u.model) {
+    const m = u.model;
+    assetPose(m, 'wheel', 0, b.wheelA, 0);
+    assetPose(m, 'throttle', -b.thrA, 0, 0);
+    assetPose(m, 'engine', 0, b.engA, 0);
+    assetPose(m, 'prop', 0, 0, b.propA);
+    assetPose(m, 'ram', 0, 0, 0, [-BOAT_AT.steerArm * Math.sin(b.engA), 0, 0]);
+    const f = m.userData.nodes.fenders; if (f) f.visible = !b.driving && home;
+    u.navMat.color.setScalar(0.45 + night * 1.6);
+    if (u.screen) u.screen.emissiveIntensity = 0.25 + night * 0.9;
+  } else {
+    u.wheel.rotation.z = b.wheelA; u.throttle.rotation.x = -b.thrA; u.prop.rotation.z = b.propA;
+  }
+  if (u.water) {
+    const wf = b.water || 0, S = b.sw, vis = wf > 0.003;
+    u.water.visible = vis;
+    if (vis) {
+      const un = u.water.userData.uni;
+      un.uBwLvl.value = DECK_Y + SWAMP_DEPTH * Math.sqrt(wf) * 0.8 + SWAMP_DEPTH * wf * 0.2;
+      un.uBwS.value.set(S.sx, S.sz);
+      un.uBwRip.value = Math.min(0.03, 0.004 + (Math.abs(S.vx) + Math.abs(S.vz)) * 0.02 + Math.abs(b.speed) * 0.0008);
+    }
+  }
   b.mesh.updateMatrixWorld();
   WATER.uBoatInv.value.copy(u.inner.matrixWorld).invert(); WATER.uBoatOn.value = 1;
 }
