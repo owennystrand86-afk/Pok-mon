@@ -178,7 +178,7 @@ function updatePump(dt) {
   a.copy(PUMP.outlet);
   if (PUMP.carry === 'hose') hoseHandPos(b); else if (PUMP.endPlaced) b.copy(PUMP.end);
   // the hose pays out as far as you take it: always a little longer than the gap, so it lies slack
-  PUMP.seg = Math.max(0.08, a.distanceTo(b) * 1.12 / (N - 1));
+  PUMP.seg = Math.max(0.08, a.distanceTo(b) * 1.05 / (N - 1));
   const seg = PUMP.seg;
   // full of water it swells round; empty it lies flat (a second or so either way)
   PUMP.infl += ((PUMP.running ? 1 : 0) - PUMP.infl) * Math.min(1, dt * 1.6);
@@ -193,6 +193,14 @@ function updatePump(dt) {
       const wp = i === 0 ? 0 : i + 1 === N - 1 ? 1 : 0.5, wq = i + 1 === N - 1 ? 0 : i === 0 ? 1 : 0.5;
       p.x += dx * diff * wp; p.y += dy * diff * wp; p.z += dz * diff * wp;
       q.x -= dx * diff * wq; q.y -= dy * diff * wq; q.z -= dz * diff * wq;
+    }
+    // stiffness: a reinforced hose bends in long curves, not in little zigzags from point to point
+    for (let i = 1; i < N - 1; i++) {
+      const A = nodes[i - 1], B = nodes[i + 1], dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, d = Math.hypot(dx, dy, dz) || 1e-6, m = seg * 1.9;
+      if (d >= m) continue;
+      const wa = i - 1 === 0 ? 0 : i + 1 === N - 1 ? 1 : 0.5, wb = i + 1 === N - 1 ? 0 : i - 1 === 0 ? 1 : 0.5, k = (d - m) / d * 0.5;
+      A.x += dx * k * wa; A.y += dy * k * wa; A.z += dz * k * wa;
+      B.x -= dx * k * wb; B.y -= dy * k * wb; B.z -= dz * k * wb;
     }
     if (it % 4 === 3) for (let i = 1; i < N - 1; i++) {
       const p = nodes[i];

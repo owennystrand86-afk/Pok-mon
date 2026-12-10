@@ -390,7 +390,7 @@ function buildPourStream() {
   const m = new THREE.ShaderMaterial({
     uniforms: { ...U, ...WATER, ...WFX.uniforms, uOn: { value: 0 } },
     vertexShader: `varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `${COMMON} ${WATER_FRAG_COMMON} ${WFX_GLSL} uniform float uOn; varying vec2 vUv;
+    fragmentShader: `${COMMON} ${WATER_FRAG_COMMON} ${WFX_GLSL} uniform float uOn; varying vec2 vUv; varying vec3 vW;
       void main(){
         float x = vUv.x * 2.0 - 1.0, t = vUv.y;
         float n = texture2D(uNoiseTex, vec2(vUv.x * 0.6, t * 3.0 - uTime * 4.0)).r;

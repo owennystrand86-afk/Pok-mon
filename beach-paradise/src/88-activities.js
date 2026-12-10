@@ -309,19 +309,13 @@ function buildTools() {
   const shovel = assetModel('shovel', { lod: 0, cast: false, receive: false }) || new THREE.Group();
   // the driftwood stick is a Blender model too (models/stick.py): origin at the hand, the worn point down its -Y
   const stick = assetModel('stick', { lod: 0, cast: false, receive: false }) || new THREE.Group();
-  // a galvanised bucket with a wire handle
-  const bucket = new THREE.Group();
-  const zinc = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.72, 0.75, 0.76, THREE.SRGBColorSpace), roughness: 0.5, metalness: 0.35, side: THREE.DoubleSide });
-  const bodyG = new THREE.CylinderGeometry(0.135, 0.105, 0.25, 28, 6, true); const bpz = bodyG.attributes.position;
-  for (let i = 0; i < bpz.count; i++) { const y = bpz.getY(i); if (Math.abs(Math.abs(y) - 0.0625) < 0.01) { bpz.setX(i, bpz.getX(i) * 1.025); bpz.setZ(i, bpz.getZ(i) * 1.025); } }
-  bodyG.computeVertexNormals();
-  bucket.add(new THREE.Mesh(bodyG, zinc));
-  const bot = new THREE.Mesh(new THREE.CircleGeometry(0.105, 28).rotateX(Math.PI / 2), zinc); bot.position.y = -0.124; bucket.add(bot);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.136, 0.007, 6, 32).rotateX(Math.PI / 2), zinc); rim.position.y = 0.125; bucket.add(rim);
-  const wire = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.0035, 5, 28, Math.PI), new THREE.MeshStandardMaterial({ color: 0x777b7e, roughness: 0.4, metalness: 0.8 }));
-  wire.position.y = 0.11; bucket.add(wire); TOOL.bucketWire = wire;
-  const water = new THREE.Mesh(new THREE.CircleGeometry(0.128, 28).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.1, 0.42, 0.48, THREE.SRGBColorSpace), roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.88 }));
-  water.position.y = 0.08; bucket.add(water); TOOL.bucketWater = water;
+  // the bucket is a Blender model too (models/bucket.py): a galvanised pail, origin on its axis at mid height, the
+  // pouring side -Z; its bail (part 'handle') turns about x. The water in it stays a surface made here, to fill and slosh
+  const bucket = assetModel('bucket', { lod: 0, cast: false, receive: false }) || new THREE.Group();
+  bucket.traverse(c => { if (c.isMesh && c.material && c.material.name === 'shadow') c.visible = false; });   // no ground under it in the hand
+  TOOL.bucketDims = (assetMeta('bucket') || {}).meta?.water || { r0: 0.103, z0: -0.1155, r1: 0.133, z1: 0.118 };
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.1, 0.42, 0.48, THREE.SRGBColorSpace), roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.88 }));
+  water.visible = false; bucket.add(water); TOOL.bucketWater = water;
   grp.add(shovel, stick, bucket); shovel.visible = stick.visible = bucket.visible = false;
   TOOL.vs = vs; TOOL.vm = { grp, shovel, stick, bucket, hl, dl };
   buildWake();
@@ -408,10 +402,12 @@ function updateTools(dt) {
     const tip = B.anim === 'pour' ? smoothstep(0, 0.3, ph) * (1 - smoothstep(0.82, 1, ph)) : 0;
     b.position.set(0.27 + sway, -0.44 + bob - dip * 0.32 + tip * 0.08, -0.66 - dip * 0.25 - tip * 0.12);
     b.rotation.set(-dip * 0.7 - tip * 1.75, 0.25, tip * 0.25);
-    TOOL.bucketWire.rotation.set(0, 0, -0.2 - tip * 0.8);
-    const fill = B.anim === 'pour' ? B.full * (1 - smoothstep(0.3, 0.9, ph)) : B.full;
+    // the bail hangs from the hand: it leans back a little and stays nearly upright while the pail tips
+    assetPose(b, 'handle', 0.22 + dip * 0.55 + tip * 1.3, 0, 0);
+    const fill = B.anim === 'pour' ? B.full * (1 - smoothstep(0.3, 0.9, ph)) : B.full, W = TOOL.bucketDims;
     TOOL.bucketWater.visible = fill > 0.03;
-    TOOL.bucketWater.position.y = -0.11 + 0.2 * fill;
+    const wy = W.z0 + 0.004 + (W.z1 - 0.03 - W.z0) * fill;
+    TOOL.bucketWater.position.y = wy; TOOL.bucketWater.scale.setScalar(lerp(W.r0, W.r1, (wy - W.z0) / (W.z1 - W.z0)) * 0.985);
     TOOL.bucketWater.rotation.set(dip * 0.6 + tip * 1.5 + Math.sin(P.t * 3.1) * 0.03 * P.bobAmt, 0, Math.cos(P.t * 2.7) * 0.03 * P.bobAmt);
   } else if (cur === 'shovel') {
     const s = vm.shovel, ph = TOOL.digT > 0 ? 1 - TOOL.digT / 0.62 : 0;
