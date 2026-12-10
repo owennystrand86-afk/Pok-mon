@@ -305,8 +305,8 @@ function buildTools() {
   vs.add(hl, dl, dl.target);
   const grp = new THREE.Group(); vs.add(grp);
   const drift = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.62, 0.58, 0.52, THREE.SRGBColorSpace), roughness: 0.95 });
-  // the spade is a Blender model (models/shovel.py): origin where the shaft meets the blade, +Y up the shaft to
-  // the grip, the hollow of the blade facing -Z
+  // the shovel is a Blender model (models/shovel.py): origin where the handle meets the blade, +Y up the handle to
+  // its end, the hollow of the blade facing -Z
   const shovel = assetModel('shovel', { lod: 0, cast: false, receive: false }) || new THREE.Group();
   const stick = new THREE.Group();
   const sg = new THREE.CylinderGeometry(0.012, 0.024, 0.95, 7, 6); const sp = sg.attributes.position;
@@ -332,7 +332,11 @@ function buildTools() {
   buildWake();
 }
 const _tq = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tm = new THREE.Matrix4();
-const SHOVEL_HOLD = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.22, 0.12, 0.97).normalize());
+// the shovel in the hands: where its origin (top of the blade) sits in front of the eye, and which way the handle runs
+// (back towards you, rising, so the cranked blade lies about level with its hollow up)
+const SHOVEL_POSE = { pos: new THREE.Vector3(0.16, -0.48, -0.76), dir: new THREE.Vector3(0.35, 0.28, 0.89).normalize(), roll: 0.5 };
+const SHOVEL_HOLD = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), SHOVEL_POSE.dir)
+  .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), SHOVEL_POSE.roll));
 function updateTools(dt) {
   if (PUMP.carry && started && !panelOpen && input.usePressed) { input.usePressed = false; placeCarried(); }
   if (TOOL.cur === 'surfboard' && started && !panelOpen && input.usePressed && P.mode !== 'surf') { input.usePressed = false; startSurf(); }
@@ -418,7 +422,8 @@ function updateTools(dt) {
     const s = vm.shovel, ph = TOOL.digT > 0 ? 1 - TOOL.digT / 0.62 : 0;
     const thrust = Math.sin(Math.min(1, ph / 0.42) * Math.PI) , toss = ph > 0.42 ? Math.sin((ph - 0.42) / 0.58 * Math.PI) : 0;
     // held low and to the right, blade out in front; dig = push in, lever back, toss the sand right
-    s.position.set(0.21 + sway + toss * 0.12, -0.56 + bob - thrust * 0.12 + toss * 0.2, -1.15 - thrust * 0.3 + toss * 0.25);
+    const sp = SHOVEL_POSE.pos;
+    s.position.set(sp.x + sway + toss * 0.12, sp.y + bob - thrust * 0.12 + toss * 0.2, sp.z - thrust * 0.3 + toss * 0.25);
     s.quaternion.copy(SHOVEL_HOLD);
     _tq.setFromEuler(new THREE.Euler(-thrust * 0.35 + toss * 0.5, 0, -toss * 0.9)); s.quaternion.multiply(_tq);
   } else {
