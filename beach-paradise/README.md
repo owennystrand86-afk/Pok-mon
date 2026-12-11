@@ -168,11 +168,13 @@ Settings are remembered in your browser.
 - An open-cockpit biplane on the beach. Take off along the sand, loop around the island, and land
   it gently. Touch the sea and it sinks to the bottom (bring it back from the settings); fly it into
   the ground and it explodes in a fireball and burning wreckage.
-- A 36-metre black submarine at the end of a floating walkway: anechoic tiles over the hull, a sail
-  with diving planes, cruciform rudders and a seven-bladed bronze propeller. You climb up the sail
-  and down the ladder into the control room: a screen showing the bow camera's picture, a sonar
-  screen that maps the sea floor ahead and anything swimming there, a radar screen of the land,
-  boats, sharks and dolphins around you, a depth readout and a brass pressure gauge. Drive it from
+- MERIDIAN, a 36-metre white-and-red research submarine at the end of a floating walkway, modelled
+  in Blender: a working hatch, dive planes, rudder and a spinning ducted propeller, and she spits
+  spray from her vents as she dives. You climb up the sail and down the ladder into a real control
+  room: a screen showing the bow camera's picture, a sonar screen that maps the sea floor ahead and
+  anything swimming there, a radar screen of the land, boats, sharks and dolphins around you, a
+  depth readout, needles for depth, pressure, battery, oxygen and trim, a joystick that moves with
+  you, valve wheels, oxygen bottles and emergency gear. Drive it from
   the control room, through the bow camera, or watch it from outside. It dives fast; every 10 m
   down is another atmosphere on the gauge, the hull is rated to 1,200 m and gives way past 1,450,
   and the Abyss, a sinkhole south-west of the island, goes down over 1,600 m.
