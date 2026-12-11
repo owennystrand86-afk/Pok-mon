@@ -131,7 +131,7 @@ const SPAWN = { x: -330, z: 40, yaw: Math.PI / 2 };
 const PLATFORMS = []; // walkable boxes: { x, z, hx, hz, rot, top }
 const INTERACT = [];  // seats and the like
 function supportHeight(x, z, feet) {
-  let g = groundHeight(x, z);
+  let g = poolWhere(x, z) === 'pool' ? -1e9 : groundHeight(x, z);   // the pool's floor is below the ground it is dug into
   for (const p of PLATFORMS) {
     const dx = x - p.x, dz = z - p.z, c = Math.cos(p.rot), s = Math.sin(p.rot);
     const lx = dx * c - dz * s, lz = dx * s + dz * c;
