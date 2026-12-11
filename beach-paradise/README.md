@@ -138,8 +138,12 @@ Settings are remembered in your browser.
   and a smoking crater), Lighthouse Rock (its beam sweeps the sea at night), the Coral Atoll round
   its turquoise lagoon, Shipwreck Cay with a wreck on its reef, the Twin Palms and Mesa Island
   behind its cliffs. Beyond the island's shelf the sea floor falls away hundreds of metres.
-- The cabin: a fieldstone foundation, a wide staircase with handrails and lanterns, a green metal
-  roof, flower boxes, a woodpile and stepping stones down to the beach; inside, a bigger fire whose
+- The cabin, rebuilt in Blender: peeled logs with saddle-notched corners and chinking on a
+  fieldstone foundation, a steep standing-seam green roof, a stone chimney, a covered porch with a
+  plank door on iron strap hinges, a wide staircase with handrails and lanterns, flower boxes, a
+  woodpile and stepping stones down to the beach. Inside, every room is furnished (cook stove and
+  kettle, stone fireplace, sofa and bookshelf, a log bed under a patchwork quilt), daylight fills
+  the rooms, and a tsunami tears it into real logs, rafters, roof sheets and furniture. The fire's
   flickering light fills the room. Indoors, the outside sounds muffled, less so the nearer you are
   to an open door or window.
 - A back deck with a pool modelled in Blender: stone coping, a tiled waterline, a shallow end
