@@ -38,7 +38,7 @@ It needs WebGL 2 and an internet connection the first time (for three.js and the
 | Sleep | `E` at the cabin bed: at night you sleep until morning, by day you take a two-hour nap | The button that appears |
 | Kettle, fire | `E` at the stove puts the kettle on; `E` at the fireplace lights it or lets it burn down | The button that appears |
 | Door and windows | Look at the cabin door or a window and press `E` to open or close it | The button that appears |
-| Fly the biplane | `E` beside it on the beach, then `W`/`S` throttle, mouse or arrow keys for the stick (pull back to climb), `A`/`D` roll; land gently on the wheels and press `E` to climb out | Joystick for the stick (push forward to dive), ▲▼ throttle, drag to look around |
+| Fly the plane | `E` beside it on the beach, then `W`/`S` throttle (hold `S` at idle to brake), `F`/`R` flaps down/up, mouse or arrow keys for the yoke (pull back to climb), `A`/`D` roll. Take off with 10° of flap and full throttle, pull back gently at about 45 knots; land on the main wheels first, then the nose, and press `E` to climb out | Joystick for the yoke (push forward to dive), ▲▼ throttle, Flaps button, drag to look around |
 | Drive the submarine | Walk the floating walkway from the end of the dock and press `E` by the sub: you climb up the sail and down the hatch into the control room. `W`/`S` drive, `A`/`D` turn, `Space` rise, `C` dive, `Shift` faster, `V` (or the View button at the top of the screen) switches between the control room, the bow camera and a view from outside, `X` sonar, `R` radar, `L` lights. `E` stands you up to walk round the control room; `E` at the chair to drive again, at the ladder to climb out of the hatch | Joystick, ▲▼ to rise and dive, View and Sonar buttons |
 | Hot tub and pool | Out of the cabin's back door onto the deck. `E` at the power box (or the hot tub's panel) opens its controls: power, bubbles, jets (low or high), the heater (26–40 °C), draining and filling the tub and the pool, and the underwater lights. `E` by the tub to sit in it; in the pool or the tub, `E` (or `Space`) climbs you out onto the deck | The button that appears, ▲ to climb out |
 | Drain pump | `E` on the yellow pump by the cabin's back door to pick it up (its hose comes with it); click (or `F`) to set it down, best in some water. You're then holding the hose, which pays out as far as you walk: take it where you want the water to go and click to set it down. While the pump is under water it pumps. `E` on the hose's end to move it, or pick the pump up again to move both | Pick up, then Place |
@@ -172,8 +172,11 @@ Settings are remembered in your browser.
 - Big animals out on the water: blacktip, tiger and hammerhead sharks, a pod of dolphins that leap,
   sea turtles, manta rays and a whale shark. They gather round when you're out in the boat or
   swimming, and none of them attack.
-- An open-cockpit biplane on the beach. Take off along the sand, loop around the island, and land
-  it gently. Touch the sea and it sinks to the bottom (bring it back from the settings); fly it into
+- A four-seat high-wing tourer on the beach, modelled in Blender after the classic 172-style
+  trainer: white with a maroon and orange stripe, tricycle wheels, a strut-braced wing with flaps,
+  and a working cockpit with two yokes, live gauges, radios, throttle and mixture. Take off along
+  the sand, loop around the island, and land it gently: the springy gear soaks up a firm landing,
+  but clip a palm with a wing and the outer wing smashes into pieces while you keep flying. Touch the sea and it sinks to the bottom (bring it back from the settings); fly it into
   the ground and it explodes in a fireball and burning wreckage.
 - MERIDIAN, a 36-metre white-and-red research submarine at the end of a floating walkway, modelled
   in Blender: a working hatch, dive planes, rudder and a spinning ducted propeller, and she spits
@@ -242,7 +245,7 @@ The whole game is `index.html`. The script is organised in numbered sections:
 9–13. Vegetation: chunked instancing, wind animation, canvas-drawn leaf textures; 13b. a lawn of
     individual grass blades placed around the camera in the shader
 14–17. Places, props (dock, inner tube, footbridge) and rocks; 16b. the motorboat and its hull
-    physics; 16c. the biplane and its flight model; 16d. the submarine, the trench, sonar; 16e. surfing
+    physics; 16c. the plane and its flight model; 16d. the submarine, the trench, sonar; 16e. surfing
 18–19. Coral, seagrass and fish; 19b. sharks, dolphins, turtles, rays and a whale shark
 20. Time of day, lighting and weather; 20b. wind streaks, blown leaves and sand, sea spray, rain
     splashes, roof drips and branching lightning
