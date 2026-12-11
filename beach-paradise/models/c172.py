@@ -1537,6 +1537,9 @@ small = ([o for o in instr if any(k in o.name for k in ('needle', 'knob', 'rocke
 kit.detail_only(small, upto=0)
 kit.detail_only([o for o in ck_static if o not in small and (o.name.startswith(('bezel', 'face_', 'radio', 'compass', 'glove', 'trim_slot', 'flap_slot', 'carb_heat', 'pleat')) or '_pleat' in o.name or '_bpleat' in o.name or 'belt' in o.name)], upto=1)
 
+# the cabin's insides exist only at full detail: beyond 24 m nobody sees them through the tinted glass (fewer draw calls)
+kit.detail_only([o for o in ck_static if o.data.polygons], upto=0)
+
 # ─────────────────────────────── moving parts ───────────────────────────────
 def hinge_rot(side, x0, x1, y0, y1):
     """rotation (Blender Euler) that lines a part's x axis up with a hinge running from (x0, y0) to (x1, y1) along |x|"""
