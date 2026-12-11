@@ -24,10 +24,11 @@ const PL = {
   tail: new THREE.Vector3(0, -0.72, 3.25), tailR: 0.10,
   tipU: new THREE.Vector3(4.40, 1.43, -0.92), tipL: new THREE.Vector3(4.10, -0.24, -0.27),
   stubU: new THREE.Vector3(3.0, 1.38, -0.92), stubL: new THREE.Vector3(3.0, -0.26, -0.27),
-  hub: new THREE.Vector3(0, 0.06, -2.62), propR: 1.2, eye: new THREE.Vector3(0, 1.08, 1.0), brk: 2.9,
+  hub: new THREE.Vector3(0, 0.06, -2.62), propR: 1.2, eye: new THREE.Vector3(0, 0.98, 1.04), brk: 2.9,
   upper: { y: 1.32, le: -1.575, c: 1.45, span: 4.4, dih: 0.026 }, lower: { y: -0.36, le: -0.875, c: 1.35, span: 4.1, dih: 0.052 },
   inertia: new THREE.Vector3(2.6, 3.6, 2.3),          // pitch, yaw, roll: squared radii of gyration (m²)
   susp: { k: 150, c: 6.5, travel: 0.22, mu: 0.75, cl: 30 }, tailSusp: { k: 60, c: 3.5, travel: 0.14, mu: 0.5, cl: 18 },
+  com: new THREE.Vector3(0, 0, -0.8),                  // the centre of mass in the model (under the wings, behind the wheels)
   crashVs: 5.2,                                        // m/s into the ground on the wheels that folds the undercarriage
 };
 let PL_TAILDOWN = 0.195;                                 // nose up while it sits on its wheels and tailwheel
@@ -44,6 +45,7 @@ function plReadModel() {
   if (eye) PL.eye = eye;
   const m = assetMeta('biplane').meta || {};
   if (m.prop) { PL.hub.set(0, m.prop.y, m.prop.z); PL.propR = m.prop.r; }
+  if (m.com) PL.com.fromArray(m.com);
   if (m.gear) { PL.wheelR = m.gear.wheel_r; PL.tailR = m.gear.tail_r; }
   if (m.wing) {
     PL.brk = m.wing.brk;
@@ -52,7 +54,15 @@ function plReadModel() {
     PL.stubU.set(PL.brk + 0.1, PL.upper.y + (PL.brk - 0.75) * PL.upper.dih + 0.03, PL.upper.le + PL.upper.c * 0.45);
   }
 }
+// from here on everything is measured from the centre of mass (body space); the model hangs off it (planeModel)
+function plToBody() {
+  if (PL.body) return; PL.body = true;
+  const c = PL.com;
+  for (const v of [...PL.wheel, PL.tail, PL.tipU, PL.tipL, PL.stubU, PL.stubL, PL.hub, PL.eye]) v.sub(c);
+  for (const w of [PL.upper, PL.lower]) { w.y -= c.y; w.le -= c.z; }
+}
 function plSetupPoints() {
+  const M = (x, y, z) => new THREE.Vector3(x, y, z).sub(PL.com);         // a point given in model space
   PL_TAILDOWN = -Math.atan2(PL.wheel[0].y - PL.tail.y, PL.tail.z - PL.wheel[0].z);
   PL_CT.length = 0;
   const add = (kind, p, o = {}) => PL_CT.push({ kind, p: p.clone(), touch: false, spin: 0, ...o });
@@ -62,9 +72,9 @@ function plSetupPoints() {
     add('tip', new THREE.Vector3(PL.tipL.x * sd, PL.tipL.y, PL.tipL.z), { side: sd, lower: true });
     add('tip', new THREE.Vector3(PL.tipU.x * sd, PL.tipU.y, PL.tipU.z), { side: sd, lower: false });
   }
-  add('nose', new THREE.Vector3(0, -0.55, -2.34)); add('nose', new THREE.Vector3(0, 0.62, -2.34));
-  add('belly', new THREE.Vector3(0, -0.50, -0.6)); add('belly', new THREE.Vector3(0, -0.42, 1.5)); add('belly', new THREE.Vector3(0, -0.22, 3.5));
-  add('top', new THREE.Vector3(0, 1.47, -0.85)); add('top', new THREE.Vector3(0, 0.80, 1.65)); add('top', new THREE.Vector3(0, 1.24, 3.62));
+  add('nose', M(0, -0.55, -2.34)); add('nose', M(0, 0.62, -2.34));
+  add('belly', M(0, -0.50, -0.6)); add('belly', M(0, -0.42, 1.5)); add('belly', M(0, -0.22, 3.5));
+  add('top', M(0, 1.47, -0.85)); add('top', M(0, 0.80, 1.65)); add('top', M(0, 1.24, 3.62));
   // probes for trees and walls: along the leading edges of both wings (inner and outer panels) and down the fuselage
   PL_PROBES.length = 0;
   const U = PL.upper, Lw = PL.lower;
@@ -72,7 +82,7 @@ function plSetupPoints() {
     for (const x of [0.9, 1.6, 2.3, 2.85, 3.35, 3.85, 4.3]) PL_PROBES.push({ zone: 'wing', side: sd, outer: x > PL.brk, r: 0.14, p: new THREE.Vector3(sd * x, U.y + Math.max(0, x - 0.75) * U.dih, U.le + 0.35) });
     for (const x of [0.8, 1.5, 2.2, 2.85, 3.3, 3.7, 4.05]) PL_PROBES.push({ zone: 'wing', side: sd, outer: x > PL.brk, r: 0.14, p: new THREE.Vector3(sd * x, Lw.y + (x - 0.36) * Lw.dih, Lw.le + 0.35) });
   }
-  for (const [y, z, r] of [[0.06, -2.62, 0.6], [0.1, -1.4, 0.48], [0.1, 0.3, 0.46], [0.25, 2.0, 0.36], [0.5, 3.45, 0.45], [-1.2, -1.0, 0.45]]) PL_PROBES.push({ zone: 'body', side: 0, outer: false, r, p: new THREE.Vector3(0, y, z) });
+  for (const [y, z, r] of [[0.06, -2.62, 0.6], [0.1, -1.4, 0.48], [0.1, 0.3, 0.46], [0.25, 2.0, 0.36], [0.5, 3.45, 0.45], [-1.2, -1.0, 0.45]]) PL_PROBES.push({ zone: 'body', side: 0, outer: false, r, p: M(0, y, z) });
   for (const pr of PL_PROBES) { pr.w = new THREE.Vector3(); pr.w0 = new THREE.Vector3(); }
 }
 
@@ -86,8 +96,8 @@ function planeFallbackModel() {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const m = new THREE.Mesh(geo, planeMat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
   };
-  const Y = [0.85, 0.62, 0.15], N = [0.06, 0.1, 0.2], W = [0.4, 0.26, 0.14];
-  box(0.84, 1.0, 5.6, N, 0, 0.1, 0.6);
+  const Y = [0.85, 0.62, 0.15], N = [0.06, 0.1, 0.2], W = [0.4, 0.26, 0.14], cz = -PL.com.z;   // built in body space
+  box(0.84, 1.0, 5.6, N, 0, 0.1, 0.6 + cz);
   for (const s of [-1, 1]) {
     const k = s < 0 ? 'l' : 'r', node = nodes['wing_' + k] = new THREE.Group(); g.add(node);
     box(PL.brk - 0.3, 0.12, PL.upper.c, Y, s * (0.3 + PL.brk) / 2, PL.upper.y, PL.upper.le + PL.upper.c / 2);
@@ -95,19 +105,25 @@ function planeFallbackModel() {
     box(PL.upper.span - PL.brk, 0.12, PL.upper.c, Y, s * (PL.upper.span + PL.brk) / 2, PL.upper.y + 0.05, PL.upper.le + PL.upper.c / 2, node);
     box(PL.lower.span - PL.brk, 0.12, PL.lower.c, Y, s * (PL.lower.span + PL.brk) / 2, PL.lower.y + 0.1, PL.lower.le + PL.lower.c / 2, node);
     nodes['stub_' + k] = new THREE.Group(); g.add(nodes['stub_' + k]);
-    box(0.06, 1.6, 0.06, W, s * PL.brk, 0.55, -0.6);
-    const wh = nodes['wheel_' + k] = new THREE.Group(); wh.position.set(s * 0.85, -1.2, -1.0); g.add(wh); box(0.14, 0.72, 0.72, [0.05, 0.05, 0.05], 0, 0, 0, wh);
+    box(0.06, 1.6, 0.06, W, s * PL.brk, 0.55, -0.6 + cz);
+    const wh = nodes['wheel_' + k] = new THREE.Group(); wh.position.set(s * 0.85, -1.2, -1.0 + cz); g.add(wh); box(0.14, 0.72, 0.72, [0.05, 0.05, 0.05], 0, 0, 0, wh);
   }
-  box(3.0, 0.06, 0.6, Y, 0, 0.2, 3.0); box(0.06, 1.0, 0.6, Y, 0, 0.7, 3.2);
+  box(3.0, 0.06, 0.6, Y, 0, 0.2, 3.0 + cz); box(0.06, 1.0, 0.6, Y, 0, 0.7, 3.2 + cz);
   const prop = nodes.prop = new THREE.Group(); prop.position.copy(PL.hub); g.add(prop); box(0.14, 2.4, 0.05, W, 0, 0, 0, prop);
   g.userData = { nodes };
   return g;
 }
-function planeModel() { return assetModel('biplane') || planeFallbackModel(); }
+// the model hangs in a group whose origin is the centre of mass
+function planeModel() {
+  const a = assetModel('biplane'); if (!a) return planeFallbackModel();
+  const g = new THREE.Group(); a.position.copy(PL.com).negate(); g.add(a);
+  g.userData = { nodes: a.userData.nodes, inner: a };
+  return g;
+}
 function plNode(model, name) { return model && model.userData.nodes && model.userData.nodes[name]; }
 function plPose(part, rx = 0, ry = 0, rz = 0) {
   const m = PLANE.mesh;
-  if (PLANE.isAsset) { assetPose(m, part, rx, ry, rz); return; }
+  if (PLANE.isAsset) { assetPose(m.userData.inner, part, rx, ry, rz); return; }
   const n = plNode(m, part); if (n) n.rotation.set(rx, ry, rz);
 }
 // show the wings as they are (intact or broken) on a model of the plane (the plane itself or a ghost)
@@ -147,12 +163,16 @@ function planeSite() {
 }
 function buildPlane() {
   const site = planeSite(); if (!site) return;
-  plReadModel(); plSetupPoints();
+  plReadModel(); plToBody(); plSetupPoints();
   const m = planeModel(); scene.add(m);
-  PLANE.mesh = m; PLANE.isAsset = !!m.userData.asset;
+  PLANE.mesh = m; PLANE.isAsset = !!m.userData.inner;
   PLANE.disc = plPropDisc(); m.add(PLANE.disc);
+  // the blades (their own material in the model; the hub and its bolts are another) hide inside the blur disc
+  const rec = PLANE.isAsset && ASSETS.by.get('biplane'), pr = plNode(m, 'prop');
+  PLANE.blades = rec && pr ? pr.children.filter(c => { const d = c.isMesh && rec.materials.find(md => md.name === c.name.split(':')[1]); return d && (d.name === 'prop_wood' || (d.src || []).includes('prop_wood')); }) : null;
   // the cockpit's small moving things cast no shadows
-  for (const n of ['stick', 'rudder_bar', 'throttle', 'compass', 'needle_asi', 'needle_alt', 'needle_rpm', 'needle_oilp', 'needle_oilt']) { const nd = plNode(m, n); if (nd) nd.traverse(o => { if (o.isMesh) o.castShadow = false; }); }
+  PLANE.ckNodes = [];
+  for (const n of ['stick', 'rudder_bar', 'throttle', 'compass', 'needle_asi', 'needle_alt', 'needle_rpm', 'needle_oilp', 'needle_oilt']) { const nd = plNode(m, n); if (nd) { PLANE.ckNodes.push(nd); nd.traverse(o => { if (o.isMesh) o.castShadow = false; }); } }
   plDebrisTypes();
   const yaw = Math.atan2(-site.dir.x, -site.dir.z);
   PLANE.home = { x: site.p.x, z: site.p.z, yaw };
@@ -185,9 +205,9 @@ function syncPlaneMesh() { PLANE.mesh.position.set(PLANE.x, PLANE.y, PLANE.z); P
 function plPinLod(on) {
   if (!PLANE.isAsset || PLANE.lodPinned === on) return;
   PLANE.lodPinned = on;
-  const i = ASSETS.lod.findIndex(r => r.deref() === PLANE.mesh);
-  if (on) { if (i >= 0) ASSETS.lod.splice(i, 1); assetSetLod(PLANE.mesh, 0); }
-  else if (i < 0) ASSETS.lod.push(typeof WeakRef === 'function' ? new WeakRef(PLANE.mesh) : { deref: () => PLANE.mesh });
+  const a = PLANE.mesh.userData.inner, i = ASSETS.lod.findIndex(r => r.deref() === a);
+  if (on) { if (i >= 0) ASSETS.lod.splice(i, 1); assetSetLod(a, 0); }
+  else if (i < 0) ASSETS.lod.push(typeof WeakRef === 'function' ? new WeakRef(a) : { deref: () => a });
 }
 function boardPlane() {
   if (PLANE.state !== 'parked' && PLANE.state !== 'ground') return;
@@ -215,6 +235,9 @@ const _pn = new THREE.Vector3(), _pw = new THREE.Vector3(), _pom = new THREE.Vec
   _pdw = new THREE.Vector3(), _pqi = new THREE.Quaternion(), _pt1 = new THREE.Vector3(), _pt2 = new THREE.Vector3(), _pvd = new THREE.Vector3(), _pld = new THREE.Vector3(), _pc = new THREE.Vector3();
 function updatePlane(dt, flying) {
   if (!PLANE.mesh) return;
+  // the cockpit's small moving things are drawn only from close by (they are a dozen draw calls)
+  const ck = flying || camera.position.distanceToSquared(PLANE.mesh.position) < 100;
+  if (PLANE.ckNear !== ck && PLANE.ckNodes) { PLANE.ckNear = ck; for (const n of PLANE.ckNodes) n.visible = ck; }
   if (PLANE.state === 'sinking') return planeSinking(dt);
   if (PLANE.state === 'crashed' || PLANE.state === 'sunk') { updatePlaneWreck(dt); return; }
   if (PLANE.state === 'parked' && !flying) return;
@@ -236,7 +259,7 @@ function updatePlane(dt, flying) {
     if (thr < 0 && PLANE.throttle <= 0.001) brake = 1;
     PLANE.throttle = clamp(PLANE.throttle + thr * dt * 0.45, 0, 1);
     pitchIn = clamp(pitchIn, -1, 1); rollIn = clamp(rollIn, -1, 1);
-  } else { PLANE.throttle = Math.max(0, PLANE.throttle - dt); brake = 1; }
+  } else { PLANE.throttle = Math.max(0, PLANE.throttle - dt); brake = PLANE.vel.lengthSq() < 4 ? 1 : 0.3; }
   if (PLANE.propBroken || PLANE.flipped) PLANE.throttle = 0;
   PLANE.brake = damp(PLANE.brake, brake, brake > PLANE.brake ? 2.5 : 8, dt);
   PLANE.ctl.pitch = pitchIn; PLANE.ctl.roll = rollIn;
@@ -352,8 +375,8 @@ function planeContactForces(rollIn, ev) {
         lx = _pt2.x * cs - _pt1.x * sn; ly = _pt2.y * cs - _pt1.y * sn; lz = _pt2.z * cs - _pt1.z * sn;
       }
       const vf = _pvp.x * fx + _pvp.y * fy + _pvp.z * fz, vl = _pvp.x * lx + _pvp.y * ly + _pvp.z * lz;
-      const br = c.kind === 'wheel' ? PLANE.brake * 0.34 * clamp(1 + c.side * rollIn * 0.8, 0.2, 1) : 0;   // steering with the brakes
-      const Fr = -(plRolling(wx, wz) + br) * Fn * clamp(vf * 3, -1, 1);
+      const br = c.kind === 'wheel' ? PLANE.brake * 0.22 * clamp(1 + c.side * rollIn * 0.8, 0.2, 1) : 0;   // steering with the brakes
+      const Fr = -(plRolling(wx, wz) * clamp(vf * 3, -1, 1) + br * clamp(vf * 25, -1, 1)) * Fn;     // the brakes hold it still
       const Fl = -clamp(vl * S.cl, -S.mu * Fn, S.mu * Fn);
       _pv.set(n.x * Fn + fx * Fr + lx * Fl, n.y * Fn + fy * Fr + ly * Fl, n.z * Fn + fz * Fr + lz * Fl);
       c.spin = vf;
@@ -398,11 +421,11 @@ function planeEvents(ev, flying) {
   if (ev.top && !PLANE.flipped) { PLANE.flipped = true; if (!PLANE.propBroken) planePropStrike(); if (flying) showActivityHint('Upside down. Climb out and bring the plane back from the menu', true); }
   if (ev.belly < -4.5 || (ev.belly < 0 && sp > 18)) { planeExplode('You flew it into the ground'); return true; }
   if (ev.nose < 0) {
-    if (ev.noseSpeed > 9 || ev.nose < -3.5) { planeExplode('Nose first into the ground'); return true; }
+    if (ev.noseSpeed > 16 || ev.nose < -3.5) { planeExplode('Nose first into the ground'); return true; }
     ev.prop = true;
   }
   if (ev.prop && !PLANE.propBroken) {
-    if (sp > 14) { planeExplode('The propeller dug in'); return true; }
+    if (sp > 20) { planeExplode('The propeller dug in'); return true; }
     planePropStrike();
   }
   if (ev.tip) {
@@ -589,12 +612,11 @@ function planeAnimate(dt, pitchIn, rollIn, sf) {
   plPose('prop', 0, 0, PLANE.propA);
   if (PLANE.disc) { PLANE.disc.material.opacity = smoothstep(15, 45, PLANE.rpm) * 0.3; PLANE.disc.visible = PLANE.disc.material.opacity > 0.01 && !PLANE.propBroken; }
   // the blades blur into the disc at speed (the hub stays)
-  const pr = plNode(PLANE.mesh, 'prop');
-  if (pr && PLANE.isAsset) for (const m of pr.children) if (m.isMesh && /prop_wood/.test(m.name)) m.visible = PLANE.rpm < 48;
+  if (PLANE.blades) for (const m of PLANE.blades) m.visible = PLANE.rpm < 48;
   // control surfaces follow the stick (the rudder is coordinated with it)
   plPose('aileron_lu', rollIn * 0.35); plPose('aileron_ll', rollIn * 0.35); plPose('aileron_ru', -rollIn * 0.35); plPose('aileron_rl', -rollIn * 0.35);
   plPose('elevator', -pitchIn * 0.4);
-  plPose('rudder', 0, rollIn * 0.3); plPose('tailwheel', 0, PLANE.tailSteer);
+  plPose('rudder', 0, rollIn * 0.3); plPose('tailwheel', 0, -PLANE.tailSteer);
   plPose('stick', pitchIn * 0.28, 0, -rollIn * 0.28); plPose('rudder_bar', 0, rollIn * 0.25); plPose('throttle', -PLANE.throttle * 0.9);
   for (let i = 0; i < 2; i++) if (PL_CT[i] && PL_CT[i].touch) PLANE.wheelA[i] -= PL_CT[i].spin / PL.wheelR * dt;
   plPose('wheel_l', PLANE.wheelA[0]); plPose('wheel_r', PLANE.wheelA[1]);

@@ -14,7 +14,7 @@ ailerons on all four wings. Registration NC 4107 on the fuselage sides and the r
 Wear: oil streaks and exhaust soot behind the engine, the walkway on the left lower wing root scuffed black, the
 fabric round the coaming rubbed, sun-faded dope on the tops, chipped paint on the cowl ring.
 
-In the game (all in game axes, metres): the origin is the CENTRE OF MASS; nose towards -Z, up +Y, right +X.
+In the game (all in game axes, metres): the origin is the datum of the drawings (the centre of mass is meta.com, 0.8 m ahead of it, under the wings); nose towards -Z, up +Y, right +X.
 The propeller turns about Z at (0, 0.06, -2.62). Main wheels: centre (+-0.85, -1.20, -1.0), radius 0.36.
 Tailwheel: centre (0, -0.62, 3.25), radius 0.10. Upper wing span 8.8 m, lower 8.2 m.
 Each wing side breaks at the interplane struts (|x| = 2.9): everything outboard is the part 'wing_l' / 'wing_r'
@@ -25,7 +25,7 @@ Parts (assetPose angles in radians about the part's own axes, game terms):
   prop                         spins about z
   aileron_lu, aileron_ll, aileron_ru, aileron_rl   (children of wing_l / wing_r) turn about x: positive = trailing edge down
   elevator                     turns about x: positive = trailing edge down
-  rudder                       turns about y: positive = trailing edge to the left (nose right)
+  rudder                       turns about y: positive = trailing edge to the right (nose right)
   tailwheel                    steers about y like the rudder
   wheel_l, wheel_r             roll about x
   wing_l, wing_r, stub_l, stub_r   (no movement: shown / hidden)
@@ -140,7 +140,7 @@ rubber = kit.lib('rubber', 'tyre')
 walnut = kit.material('panel_walnut', '#5e3d27', rough=0.4, detail='wood', detail_strength=0.8)
 leather = kit.lib('leather', 'leather', color='#4a2c1b')
 black = kit.paint('black_paint', '#141414', gloss=0.3)
-plywood = kit.lib('plywood', 'floor_ply')
+plywood = kit.lib('plywood', 'floor_ply', color='#7d5d3a', rough=0.7)     # the floor boards: oiled, scuffed by boots
 glass = kit.lib('glass', 'screen_glass', alpha=0.22, double_sided=True)
 cockpit_grey = kit.paint('cockpit_paint', '#5c6152', gloss=0.2)     # the inside of the tub, interior green-grey
 walkway = kit.material('walkway', '#2a2826', rough=0.95, detail='grunge', detail_strength=1.0)
@@ -435,14 +435,25 @@ ck_out = rounded_rect(CK_HX, (CK_Z1 - CK_Z0) / 2, 0.16)
 ck_mid = (CK_Z0 + CK_Z1) / 2
 cutter = kit.extrude('_ck_cutter', [(-x, z + ck_mid) for x, z in ck_out][::-1], 0.6, loc=(0, 0, 0.35))
 kit.boolean(fus, cutter)
+# the cut leaves a floor at the bottom of the cutter: take it out (the walls stay, as the lining of the opening)
+def in_opening(X, Y, pad=0.002):
+    hz, r = (CK_Z1 - CK_Z0) / 2, 0.16
+    dx = max(abs(X) - (CK_HX - r), 0.0); dz = max(abs(Y - ck_mid) - (hz - r), 0.0)
+    return math.hypot(dx, dz) <= r + pad
+bm = bmesh.new(); bm.from_mesh(fus.data)
+gone = [f for f in bm.faces if f.normal.z > 0.7 and f.calc_center_median().z < 0.5 and in_opening(f.calc_center_median().x, f.calc_center_median().y)]
+bmesh.ops.delete(bm, geom=gone, context='FACES')
+bm.to_mesh(fus.data); bm.free(); fus.data.update()
+print('cockpit floor faces removed:', len(gone))
 kit.set_material(fus, alu, where=lambda c, n: c.y < -0.95)                        # the nose panels are aluminium
 fuselage_parts = [fus]
 
 # the cockpit tub: walls, floor, the back of the seat bay, painted interior; a few tubes of the frame show
 tub = []
-tub.append(kit.box('tub_floor', (0.78, 1.1, 0.012), B((0, -0.36, 0.85)), mat=plywood, bevel=0.003))
+tub.append(kit.box('tub_floor', (0.78, 1.52, 0.012), B((0, -0.36, 0.67)), mat=plywood, bevel=0.003))
+tub.append(kit.box('tub_front', (0.8, 0.012, 0.72), B((0, -0.01, -0.08)), mat=cockpit_grey))
 for s in (1, -1):
-    tub.append(kit.box('tub_wall_%d' % s, (0.006, 1.06, 0.95), B((s * 0.405, 0.12, 0.88)), mat=cockpit_grey))
+    tub.append(kit.box('tub_wall_%d' % s, (0.006, 1.52, 0.95), B((s * 0.405, 0.12, 0.67)), mat=cockpit_grey))
 tub.append(kit.box('tub_back', (0.8, 0.012, 1.0), B((0, 0.16, 1.42)), mat=cockpit_grey))
 for s in (1, -1):
     for zz in (0.45, 1.38):
@@ -815,7 +826,7 @@ kit.deform(walk, lambda P: np.stack([P[:, 0], P[:, 1], [top_y(y_lo(abs(x)), LO_C
 cell.append(walk)
 
 # ─────────────────────────────── cockpit fittings ───────────────────────────────
-PANEL_Z = 0.42
+PANEL_Z = 0.47
 pnl_out = []
 for i in range(17):
     a = (i / 16 - 0.5) * math.pi
@@ -853,14 +864,14 @@ for key, gx, gy, r, col, row in GAUGES:
     kit.fix_normals(face)
     faces_objs.append(face)
     nd = kit.extrude('needle_' + key, [(-0.0022, -r * 0.18), (0.0022, -r * 0.18), (0.0012, r * 0.82), (0.0, r * 0.88), (-0.0012, r * 0.82)], 0.0015, mat=needle_mat)
-    hubn = kit.cylinder('needle_hub_' + key, 0.006, 0.004, (0, 0, 0.002), mat=black, verts=10)
+    hubn = kit.cylinder('needle_hub_' + key, 0.006, 0.004, (0, 0, 0.002), mat=needle_mat, verts=10)
     for o in (nd, hubn):
         # the needle points up (game +y) at rest, lying on the face
         o.data.transform(Matrix.Rotation(math.pi / 2, 4, 'X'))
         o.data.transform(Matrix.Translation(Vector(B((gx, gy, zf + 0.006)))))
     needles[key] = [nd, hubn]
-# compass on top of the panel: a drum with the card band and a lubber line
-CP = (0.0, 0.585, 0.475)
+# compass low in the middle of the panel: a drum with the card band and a lubber line
+CP = (0.0, 0.335, 0.525)
 comp_case = kit.cylinder('compass_case', 0.05, 0.06, B(CP), mat=black, verts=20, bevel=0.006)
 n = 28
 band_v, band_f, band_uv = [], [], []
@@ -1018,15 +1029,23 @@ if os.environ.get('BP_TRIS'):
     for k, v in agg.most_common(40):
         print('TRIS %6d %s' % (v, k))
     print('TRIS total', sum(agg.values()))
+    for o in kit.export_objects():
+        if any(k in o.name for k in ('panel', 'face_asi', 'bezel_asi', 'needle_asi', 'cushion', 'tub_floor', 'compass_case', 'stick_grip')):
+            P = np.array([o.matrix_world @ v.co for v in o.data.vertices])
+            lo, hi = P.min(0), P.max(0)
+            print('BBOX %-14s game x %.3f..%.3f  y %.3f..%.3f  z %.3f..%.3f' % (o.name, -hi[0], -lo[0], lo[2], hi[2], lo[1], hi[1]))
     if os.environ.get('BP_TRIS') == 'only':
         sys.exit(0)
-main_objs = [o for o in kit.export_objects() if o not in stub_objs]
+# the cockpit is open to the sky: its fittings are baked among themselves (the fuselage skin would make a cave of it)
+ck_objs = cockpit_static + [o for ob in needles.values() for o in ob] + [card] + stick_objs + rb_objs + thr_objs
+main_objs = [o for o in kit.export_objects() if o not in stub_objs and o not in ck_objs]
+kit.bake_ao(ck_objs, distance=0.25, samples=10 if QUICK else 24, refine=0.0, strength=0.75)
 kit.bake_ao(main_objs, distance=0.6, ground=-1.56, samples=10 if QUICK else 24, refine=0.0 if QUICK else 0.1)
 kit.bake_ao(stub_objs, distance=0.3, samples=8)
 kit.dirt([fus] + engine_objs + gear_fixed, amount=0.35)
 
 # ─────────────────────────────── anchors and export ───────────────────────────────
-kit.anchor('eye', B((0, 1.08, 1.0)))
+kit.anchor('eye', B((0, 0.98, 1.04)))
 for s in (1, -1):
     sd = 'r' if s > 0 else 'l'
     kit.anchor('wheel_' + sd, B((s * WH_X, WH_Y - WH_R, WH_Z)))
@@ -1037,7 +1056,7 @@ for s in (1, -1):
 kit.anchor('tail', B((0, TW_Y - TW_R, TW_Z)))
 kit.anchor('nose', B((0, ENG_Y - PROP_R, PROP_Z)))
 
-meta = dict(kind='vehicle', origin='centre of mass',
+meta = dict(kind='vehicle', com=[0.0, 0.0, -0.8],
             gear=dict(wheel=[WH_X, WH_Y, WH_Z], wheel_r=WH_R, tail=[0, TW_Y, TW_Z], tail_r=TW_R),
             wing=dict(upper=[UP_SPAN, UP_Y, UP_LE, UP_C], lower=[LO_SPAN, LO_Y, LO_LE, LO_C], brk=BREAK),
             prop=dict(z=PROP_Z, y=ENG_Y, r=PROP_R), cockpit=dict(z0=CK_Z0, z1=CK_Z1, hx=CK_HX),
@@ -1045,6 +1064,10 @@ meta = dict(kind='vehicle', origin='centre of mass',
             registration=REG)
 stats = kit.export_bpk('biplane', lods=[(0.4, 22), (0.13, 60)], meta=meta, ao=False)
 
+if os.environ.get('BP_CK'):
+    kit.preview('biplane', views=(), size=(640, 420), samples=12, ground=-1.56,
+                closeups={'ck1': (B((0, 0.45, 0.55)), 0.45, 180, 35), 'ck2': (B((0, 0.45, 0.55)), 0.5, 160, 65)})
+    sys.exit(0)
 if '--no-preview' not in sys.argv:
     views = ('hero', 'hero_back') if QUICK else ('hero', 'hero_back', 'side', 'top', 'front', 'low')
     kit.preview('biplane', views=views, size=(640, 420) if QUICK else (800, 560), samples=12 if QUICK else 20, ground=-1.56,
