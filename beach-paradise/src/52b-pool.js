@@ -14,7 +14,7 @@ const DECKZ = CD, POOLB = { x0: -5.5, x1: 1.5, z0: CD + 3, z1: CD + 8, floor: -1
 // the floor along x: shallow at the hot tub end (x > sx1), a slope, deep at the ladder end (x < sx0); steps across
 // the shallow corner on the cabin side; the coping round the rim (its width) — all from the pool model's meta
 const POOLF = { shallow: -1.15, deep: -1.95, sx0: -3.4, sx1: -1.0, coping: 0.3, steps: { x0: 0.6, x1: 1.5, z0: CD + 3, z1: CD + 5, tops: [-0.29, -0.58, -0.87] } };
-const TUBB = { x: 4.0, z: CD + 5.5, half: 1.065, inner: 0.975, corner: 0.24, floor: -0.55, top: 0.25, lip: 0.42, step: { top: 0.21, x0: -0.45, x1: 0.45, d: 0.4 } };
+const TUBB = { x: 4.0, z: CD + 5.5, half: 1.065, inner: 0.975, corner: 0.24, floor: -0.55, top: 0.25, lip: 0.42, step: { top: 0.21, x0: -0.45, x1: 0.45, d: 0.4 }, cover: { x0: 1.185, x1: 2.255, half: 1.065, top: 0.2 } };
 const PADB = { x: 5.6, z: CD + 12.15, hx: 1.2, hz: 0.6 };
 const TUB = {
   power: true, bubbles: false, jets: 0, heat: 38, temp: 27, lights: true,
@@ -122,7 +122,7 @@ function poolModels(grp) {
     Object.assign(POOLF, { shallow: M.shallow, deep: M.deep, sx0: cx + M.slope_x0, sx1: cx + M.slope_x1, coping: M.coping });
     const s = M.steps; POOLF.steps = { x0: cx + s.x0, x1: cx + s.x1, z0: (POOLB.z0 + POOLB.z1) / 2 - s.y1, z1: (POOLB.z0 + POOLB.z1) / 2 - s.y0, tops: s.tops };
   }
-  if (sm && sm.meta) { const M = sm.meta; Object.assign(TUBB, { half: M.half, inner: M.inner, corner: M.corner, floor: M.floor, top: M.water, lip: M.top }); TUBB.step = { top: M.step.top, x0: M.step.x0, x1: M.step.x1, d: M.step.y1 - M.step.y0 }; }
+  if (sm && sm.meta) { const M = sm.meta; Object.assign(TUBB, { half: M.half, inner: M.inner, corner: M.corner, floor: M.floor, top: M.water, lip: M.top }); TUBB.step = { top: M.step.top, x0: M.step.x0, x1: M.step.x1, d: M.step.y1 - M.step.y0 }; if (M.cover && M.cover.x0 != null) TUBB.cover = M.cover; }
   const pool = place(assetModel('pool', { static: true, patch: POOL_LIT }), (POOLB.x0 + POOLB.x1) / 2, (POOLB.z0 + POOLB.z1) / 2);
   const spa = place(assetModel('spa', { static: true, patch: POOL_LIT, materials: { spa_screen: screenMat } }), TUBB.x, TUBB.z);
   const pad = place(assetModel('pool_pad', { materials: { pad_screen: screenMat } }), PADB.x, PADB.z);
@@ -269,14 +269,15 @@ function buildPoolDeck() {
   }
   const ps = POOLF.steps;
   ps.tops.forEach((t, k) => plat(ps.x1 - 0.3 * (k + 1), ps.z0, ps.x1 - 0.3 * k, ps.z1, t, false));
-  // pool walls (you climb out, you don't swim under the deck), the tub's cabinet and cover, the pad, the deck's railing
+  // the tub's cover, folded and lying on the deck beside it: you can step up onto it
+  { const cv = TUBB.cover; plat(TUBB.x + cv.x0, TUBB.z - cv.half, TUBB.x + cv.x1, TUBB.z + cv.half, cv.top); }
+  // pool walls (you climb out, you don't swim under the deck), the tub's cabinet, the pad, the deck's railing
   const wall = (x0, z0, x1, z1, y0, y1) => { const c = cabinToWorld((x0 + x1) / 2, 0, (z0 + z1) / 2); WALLS.push({ x: c.x, z: c.z, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, rot: CABIN.yaw, y0: CABIN.floor + y0, y1: CABIN.floor + y1 }); };
   wall(POOLB.x0 - 0.15, POOLB.z0 - 0.15, POOLB.x1 + 0.15, POOLB.z0, -2.1, 0); wall(POOLB.x0 - 0.15, POOLB.z1, POOLB.x1 + 0.15, POOLB.z1 + 0.15, -2.1, 0);
   wall(POOLB.x0 - 0.15, POOLB.z0, POOLB.x0, POOLB.z1, -2.1, 0); wall(POOLB.x1, POOLB.z0, POOLB.x1 + 0.15, POOLB.z1, -2.1, 0);
   const ty0 = TUBB.floor - 0.1, ty1 = TUBB.lip + 0.03;
   wall(TUBB.x - th, TUBB.z - th, TUBB.x + th, TUBB.z - ti2 + 0.02, ty0, ty1); wall(TUBB.x - th, TUBB.z + ti2 - 0.02, TUBB.x + th, TUBB.z + th, ty0, ty1);
   wall(TUBB.x - th, TUBB.z - ti2, TUBB.x - ti2 + 0.02, TUBB.z + ti2, ty0, ty1); wall(TUBB.x + ti2 - 0.02, TUBB.z - ti2, TUBB.x + th, TUBB.z + ti2, ty0, ty1);
-  wall(TUBB.x - th - 0.1, TUBB.z + th + 0.03, TUBB.x + th + 0.1, TUBB.z + th + 0.33, 0, 1.25);
   wall(PADB.x - PADB.hx, PADB.z - PADB.hz, PADB.x + PADB.hx, PADB.z + PADB.hz, 0, 0.95);
   wall(-7.1, DECKZ + 0.3, -6.95, DECKZ + 13, 0, 1.05); wall(-7, DECKZ + 12.95, 7, DECKZ + 13.1, 0, 1.05); wall(6.95, DECKZ + 5.6, 7.1, DECKZ + 13, 0, 1.05); wall(6.95, DECKZ + 0.3, 7.1, DECKZ + 3.4, 0, 1.05);
   wall(-7, DECKZ + 0.02, 7, DECKZ + 13, -0.05, -4);   // nothing walks under the deck
@@ -416,7 +417,7 @@ function poolClimbOut() {
   const l = worldToCabin(P.pos.x, P.pos.z), w = poolWhere(P.pos.x, P.pos.z);
   let tx, tz;
   if (w === 'tub') {
-    // over the nearest side of the cabinet onto the deck; never over the back, where the cover stands
+    // over the nearest side of the cabinet onto the deck (the +x side lands on the folded cover); never over the back
     const dx = l.x - TUBB.x, dz = l.z - TUBB.z, o = TUBB.half + 0.45;
     if (Math.abs(dx) > Math.abs(dz) || dz > 0) { tx = TUBB.x + (dx < 0 ? -o : o); tz = TUBB.z + clamp(dz, -0.6, 0.6); }
     else { tx = TUBB.x + clamp(dx, -0.6, 0.6); tz = TUBB.z - o - TUBB.step.d; }

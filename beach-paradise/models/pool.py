@@ -120,9 +120,9 @@ def ring_mesh(name, rings, mat, uv=None):
         for i in range(n):
             a, b = k * n + i, k * n + (i + 1) % n
             c, d = b + n, a + n
-            F.append((a, d, c, b))
+            F.append((a, b, c, d))          # facing into the pool
             if uv:
-                UV += [uv[k][i], uv[k + 1][i], uv[k + 1][i + 1], uv[k][i + 1]]
+                UV += [uv[k][i], uv[k][i + 1], uv[k + 1][i + 1], uv[k + 1][i]]
     o = kit.mesh_object(name, V, F, mat, uvs=UV if uv else None)
     return o
 

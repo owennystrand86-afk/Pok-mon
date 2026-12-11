@@ -7,8 +7,8 @@ cabinet, set halfway into the deck so its lip stands 0.42 m above the boards.
   - a stainless waterfall spout in the back wall, LED lights in the shell (a main light in the footwell and a
     ring of small ones under the lip);
   - a topside control panel on the lip by the entry (display and membrane buttons), two air control knobs;
-  - a step box and a stainless grab rail at the entry; the insulated cover folded in half and stood up on its
-    lifter behind the tub.
+  - a step box and a stainless grab rail at the entry; the insulated vinyl cover folded in half and laid on the deck
+    beside the tub (the side away from the pool), its straps and clips hanging.
 
 In the game: placed at the middle of the tub at deck height and turned half round (rotation.y = PI), so Blender +X
 is the cabin's +x and Blender +Y faces the cabin (the entry, steps and controls are on that side). Origin: middle of
@@ -285,36 +285,24 @@ entry.append(rail)
 entry.append(kit.cylinder('grab_rail_base', 0.06, 0.01, (RX, HS + 0.30, 0.005), mat=steel, verts=20, bevel=0.003))
 entry.append(kit.sphere('grab_rail_cap', 0.021, (RX, HS - 0.16, 0.66), mat=steel, segments=12, rings=6))
 
-# ── the cover, folded and standing on its lifter behind the tub ──
+# ── the cover, folded in half and laid on the deck beside the tub (the +X side, away from the pool) ──
 cover, lifter = [], []
-CY = -(HS + 0.2)
-CZ0, CZ1 = 0.16, 0.16 + 1.07
-for k, dy in enumerate((0.047, -0.047)):
-    # two halves, 8-9 cm of foam in vinyl each, standing on the edge that seals on the lip; the fold on top
-    o = kit.box('cover_half_%d' % k, (2 * HS, 0.088, CZ1 - CZ0), (0, CY + dy, (CZ0 + CZ1) / 2), mat=vinyl, bevel=0.028, segments=2)
+CX0, CX1 = HS + 0.12, HS + 0.12 + 1.07           # across: from the tub out towards the railing
+CZ = 0.0
+for k, (z0, z1) in enumerate(((CZ, CZ + 0.095), (CZ + 0.1, CZ + 0.195))):
+    o = kit.box('cover_half_%d' % k, (CX1 - CX0, 2 * HS, z1 - z0), ((CX0 + CX1) / 2, 0, (z0 + z1) / 2), mat=vinyl, bevel=0.03, segments=2)
     cover.append(o)
-cover.append(kit.tube('cover_fold', [(-HS + 0.02, CY, CZ1 - 0.02), (HS - 0.02, CY, CZ1 - 0.02)], 0.045, mat=vinyl, verts=12))
-for sx in (-1, 1):
-    for side in (-1, 1):
-        cover.append(kit.strap('cover_strap_%d_%d' % (sx, side), [(sx * 0.75, CY + side * 0.1, CZ0 + 0.35), (sx * 0.75, CY + side * 0.105, CZ0 + 0.12), (sx * 0.75, CY + side * 0.085, CZ0 - 0.02)],
-                               0.04, 0.004, mat=vinyl, width_axis=(1, 0, 0), smooth=3))
-    cover.append(kit.box('cover_clip_%d' % sx, (0.05, 0.02, 0.04), (sx * 0.75, CY + 0.09, CZ0 - 0.03), mat=jet_dark, bevel=0.006))
-    cover.append(kit.box('cover_handle_%d' % sx, (0.16, 0.02, 0.03), (sx * 0.4, CY + 0.098, CZ1 - 0.14), mat=jet_dark, bevel=0.008))
-for sx in (-1, 1):
-    x = sx * (HS + 0.07)
-    lifter.append(kit.box('lifter_plate_%d' % sx, (0.10, 0.16, 0.012), (x, -HS - 0.06, 0.006), mat=alu, bevel=0.004))
-    lifter.append(kit.tube('lifter_arm_%d' % sx, [(x, -HS - 0.06, 0.012), (x, -HS - 0.12, 0.5), (x, CY, 1.0), (x, CY, CZ1 - 0.02)], 0.017, mat=alu, verts=10, smooth=4))
-    lifter.append(kit.box('lifter_pivot_%d' % sx, (0.05, 0.05, 0.08), (x, -HS - 0.06, 0.05), mat=alu, bevel=0.006))
-    lifter.append(kit.cylinder('lifter_ram_%d' % sx, 0.012, 0.5, (x - sx * 0.035, -HS - 0.09, 0.3), mat=jet_dark, verts=8, rot=(0.12, 0, 0)))
-lifter.append(kit.tube('lifter_bar', [(-HS - 0.07, CY, CZ1 - 0.02), (HS + 0.07, CY, CZ1 - 0.02)], 0.017, mat=alu, verts=10))
-lifter.append(kit.tube('lifter_tray', [(-HS - 0.07, CY, CZ0 - 0.03), (HS + 0.07, CY, CZ0 - 0.03)], 0.015, mat=alu, verts=10))
-for sx in (-1, 1):
-    lifter.append(kit.tube('lifter_tray_arm_%d' % sx, [(sx * (HS + 0.07), CY, CZ0 - 0.03), (sx * (HS + 0.07), -HS - 0.1, 0.35)], 0.013, mat=alu, verts=8))
-
+cover.append(kit.tube('cover_fold', [(CX0 + 0.01, -HS + 0.03, 0.098), (CX0 + 0.01, HS - 0.03, 0.098)], 0.098, mat=vinyl, verts=14))
+cover.append(kit.box('cover_skirt', (0.012, 2 * HS - 0.06, 0.09), (CX1 + 0.006, 0, 0.05), mat=vinyl, bevel=0.004))
+for sy in (-1, 1):
+    y = sy * 0.72
+    cover.append(kit.strap('cover_strap_%d' % sy, [(CX1 - 0.25, y, 0.197), (CX1 + 0.005, y, 0.19), (CX1 + 0.02, y, 0.1), (CX1 + 0.04, y, 0.02), (CX1 + 0.16, y + 0.03, 0.004)],
+                           0.04, 0.004, mat=vinyl, width_axis=(0, 1, 0), smooth=3))
+    cover.append(kit.box('cover_clip_%d' % sy, (0.05, 0.045, 0.014), (CX1 + 0.19, y + 0.035, 0.008), mat=jet_dark, bevel=0.004))
+    cover.append(kit.box('cover_handle_%d' % sy, (0.03, 0.18, 0.02), (CX0 + 0.35, sy * 0.45, 0.205), mat=jet_dark, bevel=0.007))
 # ── surfaces ──
 kit.uv_box([o for o in kit.export_objects() if o.name != 'panel_screen'])
 kit.uv_tube([o for o in cab if o.name.startswith('slat')], axis='z')
-kit.uv_tube([o for o in lifter if 'arm' in o.name or 'bar' in o.name or 'tray' in o.name or 'ram' in o.name])
 kit.vary([o for o in cab if o.name.startswith('slat')] + [o for o in entry if 'slat' in o.name or 'side' in o.name], value=0.08, hue=0.03, noise=0.05, scale=0.2, seed=5)
 kit.gradient(cab, 'z', CAB_BOT, 0.15, color_lo='#8d8478', color_hi='#ffffff')
 kit.coat(cab + entry, lambda P, N: np.clip(N[:, 2], 0, 1) * 0.5 * kit.noise3(P, 0.3, 2, 4), color='#9c9184', rough=0.85)    # sun-faded tops
@@ -327,12 +315,12 @@ kit.coat(shell_parts, lambda P, N: np.clip(1 - np.abs(P[:, 2] - (WATER + 0.005))
 kit.vary(cover, value=0.04, noise=0.06, scale=0.5, seed=2)
 kit.coat(cover, lambda P, N: np.clip(N[:, 2] + 0.2, 0, 1) * 0.5 * kit.noise3(P, 0.4, 2, 7), color='#8f877c', rough=0.75)    # sun-bleached
 kit.wear(cover, amount=0.4, lighten=0.15, breakup=0.7)
-kit.wear(jets + spout + lifter + [rail], amount=0.5, lighten=0.15, breakup=0.6, scale=0.03)
+kit.wear(jets + spout + [rail], amount=0.5, lighten=0.15, breakup=0.6, scale=0.03)
 kit.detail_only(jets_small + panel_small + [o for o in cover if 'strap' in o.name or 'clip' in o.name], upto=0)
 kit.detail_only([o for o in lights if o.name.startswith('led_')] + [o for o in pillows if 'clip' in o.name], upto=1)
 
 kit.bake_ao(distance=0.3, samples=16, refine=0.08, spacing=0.05)
-kit.dirt(cab + entry + lifter, amount=0.4)
+kit.dirt(cab + entry + cover, amount=0.4)
 kit.ground_shadow(z=0.0, reach=0.6)
 
 # ── anchors ──
@@ -346,7 +334,7 @@ kit.anchor('waterfall', (0, SPOUT_Y + 0.066, TOP - 0.062), rot=(0, 0, math.pi), 
 kit.anchor('lamp', tuple(LAMP[0]), rot=(0, 0, 0))
 
 meta = dict(kind='spa', half=HS, inner=HI, corner=RC, top=TOP, floor=FLOOR, water=WATER,
-            step=dict(top=ST_H, x0=-ST_W / 2, x1=ST_W / 2, y0=HS, y1=HS + ST_D), rail=[RX, HS + 0.30], cover=dict(y=CY, half=0.12, top=CZ1))
+            step=dict(top=ST_H, x0=-ST_W / 2, x1=ST_W / 2, y0=HS, y1=HS + ST_D), rail=[RX, HS + 0.30], cover=dict(x0=CX0, x1=CX1, half=HS, top=0.2))
 kit.export_bpk('spa', lods=[(0.4, 12), (0.14, 35)], meta=meta)
 
 if '--no-preview' not in sys.argv:
