@@ -346,10 +346,21 @@ kit.boolean(shell, side_prism('_rw', RW_POLY, -0.8, 0.8))
 glass_objs = []
 def pane(name, poly, x0, x1):
     g = cut_piece(glass_src, poly, x0, x1, name)
-    for f in g.data.polygons:                # one-sided glass: every face must look out, or it tints the pilot's view
-        if facing_in(f.center, f.normal):
-            f.flip()
-    g.data.update()
+    # the boolean also leaves the cutter's own walls across the cabin: keep only the faces on the skin
+    bm = bmesh.new(); bm.from_mesh(g.data)
+    def on_skin_F(c):
+        gx, gy, gz = -c.x, c.z, c.y
+        w, top, bot, yc, nt, nb = WID(gz), TOP(gz), BOT(gz), YC(gz), NT(gz), NB(gz)
+        up = gy >= yc
+        t = (gy - yc) / max(top - yc, 1e-6) if up else (yc - gy) / max(yc - bot, 1e-6)
+        n = nt if up else nb
+        return (abs(gx) / w) ** n + abs(t) ** n
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if on_skin_F(f.calc_center_median()) < 0.85], context='FACES')
+    for f in bm.faces:                       # one-sided glass: every face must look out, or it tints the pilot's view
+        c, nrm = f.calc_center_median(), f.normal
+        if nrm.x * c.x + nrm.z * (c.z - float(YC(c.y))) < 0:
+            f.normal_flip()
+    bm.to_mesh(g.data); bm.free(); g.data.update()
     gmove(g, lambda G: G * np.array([1.0 - 0.003 / max(0.3, 1.0), 1.0, 1.0]) - np.array([0.0, 0.0, 0.0]))
     glass_objs.append(g)
     return g
