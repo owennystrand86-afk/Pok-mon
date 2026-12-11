@@ -291,7 +291,7 @@ const AUDIO = (() => {
       set(E.p1.frequency, f, 0.15); set(E.p2.frequency, f * 0.5, 0.15); set(E.plfo.frequency, f * 0.5, 0.15); set(E.pf.frequency, 300 + thr * 900, 0.2);
       set(E.pg.gain, on ? 0.05 + thr * 0.08 : 0, 0.3); set(E.pw.g.gain, on ? Math.min(0.25, speed * 0.004) : 0, 0.3);
     },
-    // the biplane: wood and doped fabric smashing (a wing, the propeller), and the tyres thumping down on landing
+    // the plane: aluminium tearing and crumpling (a wing, the propeller), and the tyres thumping down on landing
     planeHit(k = 1) {
       if (!ready) return;
       burst(amb, NB.brown, { dur: 0.5, gain: 0.45 * k, filters: [biq('lowpass', 380)], attack: 0.003 });
