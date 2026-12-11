@@ -49,7 +49,7 @@ and run `tools/check.sh` after every build. Files (name order = load order):
 | `50-props.js` | dock, chairs, bridge, rocks and other props; `LAYOUT` |
 | `51-boat.js`, `57-deck.js` | motorboat and rowboat physics/model; walking on the boat deck |
 | `52-cabin.js`, `52b-pool.js`, `52c-pump.js` | log cabin (interior, door/windows, fire), pool + hot tub + power box, drain pump and hose |
-| `53-plane.js`, `54-submarine.js`, `55-surf.js` | biplane, submarine, surfing |
+| `53-plane.js`, `54-submarine.js`, `55-surf.js` | plane (a four-seat high-wing tourer), submarine, surfing |
 | `56-lights.js` | storm lantern, boat headlights |
 | `60-sealife.js`, `62-big-animals.js`, `70-wildlife-fx.js` | fish/coral, sharks/dolphins/turtles/rays, birds/crabs/butterflies and the particle system `FX` |
 | `80-environment.js`, `82-weather.js` | time of day, sun/moon/hemisphere light, weather |
