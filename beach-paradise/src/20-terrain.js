@@ -434,6 +434,7 @@ function makeTerrainMaterial(tile) {
       #endif`,
     fHead: /* glsl */`varying vec4 vMask; varying vec3 vNrmW; varying float vDig; varying float vWetS; varying float vDirt;
       uniform sampler2D uTileLook; uniform highp sampler2DArray uCarve; uniform vec4 uSandGrid;
+      uniform mat4 uPoolInv; uniform vec4 uPoolHole;
       float hash12t(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
       float carveAt(vec2 p, out float meshFlag){
         vec2 tc = (p - uSandGrid.x) / uSandGrid.y;
@@ -456,6 +457,7 @@ function makeTerrainMaterial(tile) {
       #ifndef SAND_TILE
       if (meshFlag > 0.5) discard;
       #endif
+      { vec3 pl = (uPoolInv * vec4(wp, 1.0)).xyz; if (pl.x > uPoolHole.x && pl.x < uPoolHole.z && pl.z > uPoolHole.y && pl.z < uPoolHole.w && pl.y < -0.02) discard; }   // the pool on the back deck (52b-pool.js)
       vec4 nA = texture2D(uNoiseTex, wp.xz * 0.013);
       vec4 nB = texture2D(uNoiseTex, wp.xz * 0.071);
       vec4 nC = texture2D(uNoiseTex, wp.xz * 0.43);
