@@ -204,9 +204,9 @@ function boatSwamp(b, dt, t) {
   }
   S.ship = ship;
   const w0 = b.water || 0;
-  let w = w0 + ship * (1.4 + sp * 0.16) * dt;
+  let w = w0 + ship * (2.5 + sp * 0.3) * dt;
   // the scuppers drain her: a trickle at rest, fast once she's moving and the stern lifts
-  const drain = w > 0 ? 0.012 + 0.2 * smoothstep(3.5, 9, sp) : 0;
+  const drain = w > 0 ? 0.012 + 0.11 * smoothstep(4, 10, sp) : 0;
   w = clamp(w - drain * dt, 0, 1);
   b.water = w; S.drain = drain * (w > 0.003 ? 1 : 0);
   if (ship > 0.02) b.speed *= 1 - Math.min(0.5, ship * 1.2) * dt * 3;    // the sea coming aboard stops her
