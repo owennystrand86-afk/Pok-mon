@@ -39,7 +39,8 @@ Parts (assetPose angles in radians about the part's own axes, game terms):
   trim_wheel                    about x
   needle_asi, needle_alt, needle_alt2, needle_vsi, needle_rpm, needle_oilt, needle_oilp, needle_fuel_l,
   needle_fuel_r                 about z (negative = clockwise as the pilot sees it; at rest they point straight up)
-  att_card                      about z (bank) and slide y (pitch)
+  att_roll                      about z (the horizon ball banks the opposite way to the plane)
+  att_pitch (child of att_roll)  about x (the horizon ball pitches with the nose)
   hdg_card                      about z
   tc_plane                      about z
 Anchors: eye (the pilot's eye), wheel_l, wheel_r, nose (contacts under the tyres), tip_l, tip_r (wing tips),
@@ -624,7 +625,7 @@ for i in range(6):
 spin = kit.lathe('spinner', [(0.0, 0.0), (0.04, 0.012), (0.085, 0.045), (0.125, 0.095), (0.152, 0.15), (0.166, 0.2), (0.168, 0.235), (0.15, 0.242), (0.0, 0.242)],
                  steps=36, mat=paint, smooth=50)
 # lathe axis Z -> the game's -z (forwards): the tip leads
-spin.data.transform(Matrix.Rotation(math.pi / 2, 4, 'X'))
+spin.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
 at(spin, (0, HUB[1], HUB[2] - 0.115 + 0.0))
 spin_plate = kit.cylinder('spinner_plate', 0.168, 0.012, B((0, HUB[1], HUB[2] + 0.13)), mat=alu, verts=36, axis='y', bevel=0.004)
 
@@ -879,8 +880,27 @@ cabin = []
 # floor, firewall, the baggage bulkhead
 cabin.append(kit.box('floor', (1.02, 2.30, 0.02), B((0, FLOOR, 1.36)), mat=carpet, bevel=0.006))
 cabin.append(kit.box('toe_board', (1.0, 0.02, 0.36), B((0, FLOOR + 0.12, 0.12)), rot=(-0.75, 0, 0), mat=carpet, bevel=0.006))
-cabin.append(kit.box('firewall', (1.0, 0.012, 0.82), B((0, FLOOR + 0.40, 0.03)), mat=cab_paint))
-cabin.append(kit.box('bulkhead', (0.95, 0.012, 0.95), B((0, 1.22, 2.92)), mat=trim_beige))
+
+
+def section_plate(name, z, mat, inset=0.02, t=0.012):
+    """a thin plate the shape of the fuselage section at station z, set in from the skin so it never shows outside"""
+    A = np.linspace(0, TAU, 48, endpoint=False)
+    px, py = section(z, A)
+    w, top, bot, yc = float(WID(z)), float(TOP(z)), float(BOT(z)), float(YC(z))
+    ku, kd = (top - yc - inset) / (top - yc), (yc - bot - inset) / (yc - bot)
+    pts = [(float(-x * (w - inset) / w), float(yc + (y - yc) * (ku if y >= yc else kd))) for x, y in zip(px, py)]
+    P = np.asarray(pts)
+    if 0.5 * np.sum(P[:, 0] * np.roll(P[:, 1], -1) - np.roll(P[:, 0], -1) * P[:, 1]) < 0:
+        pts = pts[::-1]
+    o = kit.extrude(name, pts, t, mat=mat)
+    o.data.transform(Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))      # (x, y, w) -> Blender (x, -w, y)
+    o.data.transform(Matrix.Translation((0, z + t / 2, 0)))
+    kit.fix_normals(o)
+    return o
+
+
+cabin.append(section_plate('firewall', 0.03, cab_paint))
+cabin.append(section_plate('bulkhead', 2.92, trim_beige))
 cabin.append(kit.box('baggage_floor', (0.95, 0.62, 0.02), B((0, 0.80, 2.60)), mat=carpet, bevel=0.005))
 
 # the instrument panel: a plate with a dropped centre section down to the pedestal
