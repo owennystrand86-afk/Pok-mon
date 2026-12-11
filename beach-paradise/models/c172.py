@@ -346,6 +346,10 @@ kit.boolean(shell, side_prism('_rw', RW_POLY, -0.8, 0.8))
 glass_objs = []
 def pane(name, poly, x0, x1):
     g = cut_piece(glass_src, poly, x0, x1, name)
+    for f in g.data.polygons:                # one-sided glass: every face must look out, or it tints the pilot's view
+        if facing_in(f.center, f.normal):
+            f.flip()
+    g.data.update()
     gmove(g, lambda G: G * np.array([1.0 - 0.003 / max(0.3, 1.0), 1.0, 1.0]) - np.array([0.0, 0.0, 0.0]))
     glass_objs.append(g)
     return g
@@ -603,8 +607,8 @@ PROP_R = 0.952                       # 75 inch propeller
 nose_bits = []
 # the two cooling inlets either side of the spinner: a dark duct with a rolled lip
 for s in (1, -1):
-    cx, cy = s * 0.235, 1.225
-    ring = [(cx + 0.105 * math.cos(a) * (1 + 0.15 * math.cos(a) * s), cy + 0.085 * math.sin(a)) for a in np.linspace(0, TAU, 20, endpoint=False)]
+    cx, cy = s * 0.258, 1.225
+    ring = [(cx + 0.095 * math.cos(a) * (1 + 0.15 * math.cos(a) * s), cy + 0.085 * math.sin(a)) for a in np.linspace(0, TAU, 20, endpoint=False)]
     pts = [(x, y, float(Z0F) + 0.01 + 0.012 * (abs(x) - 0.1)) for x, y in ring]
     lip = kit.tube('inlet_lip_%d' % s, Bs(pts), 0.012, mat=paint, verts=8, closed=True)
     duct = kit.extrude('inlet_duct_%d' % s, [(x, y) for x, y in ring][::-1] if s > 0 else [(x, y) for x, y in ring], 0.10, mat=black_matte)
@@ -619,9 +623,10 @@ for k, x in enumerate((-0.075, 0.075)):
     nose_bits.append(kit.cylinder('lamp_lens_%d' % k, 0.05, 0.004, B((x, 0.985, float(Z0F) + 0.03)), mat=glass, verts=16, axis='y'))
 nose_bits.append(kit.box('lamp_bezel', (0.27, 0.02, 0.11), B((0.0, 0.985, float(Z0F) + 0.035)), mat=black_matte, bevel=0.02))
 # the carburettor air intake under the nose cap: a grille
-nose_bits.append(kit.box('carb_inlet', (0.16, 0.08, 0.05), B((0.0, 0.875, -0.62)), mat=black_matte, bevel=0.012))
+CARB_Y = float(BOT(-0.62)) + 0.012
+nose_bits.append(kit.box('carb_inlet', (0.16, 0.08, 0.05), B((0.0, CARB_Y, -0.62)), mat=black_matte, bevel=0.012))
 for i in range(6):
-    nose_bits.append(kit.box('carb_bar_%d' % i, (0.004, 0.07, 0.045), B((-0.06 + i * 0.024, 0.87, -0.66)), mat=alu_dull))
+    nose_bits.append(kit.box('carb_bar_%d' % i, (0.004, 0.07, 0.045), B((-0.06 + i * 0.024, CARB_Y - 0.005, -0.66)), mat=alu_dull))
 
 spin = kit.lathe('spinner', [(0.0, 0.0), (0.045, 0.012), (0.095, 0.05), (0.14, 0.105), (0.172, 0.165), (0.188, 0.225), (0.192, 0.262), (0.175, 0.27), (0.0, 0.27)],
                  steps=36, mat=paint, smooth=50)
@@ -662,6 +667,28 @@ prop_objs = blades + [spin, spin_plate]
 # the exhaust under the right side of the cowl, the oil door and the cowl fasteners
 exh = kit.tube('exhaust_pipe', Bs([(0.17, 0.80, -0.38), (0.19, 0.74, -0.30), (0.20, 0.70, -0.22)]), 0.032, mat=steel_dk, verts=12, smooth=2)
 nose_bits.append(exh)
+# the cowling's seams: the joint with the firewall, the split between the upper and lower halves, and the oil door
+def on_skin(z, a, out=0.0015):
+    px, py = section(z, np.array([a])); yc = float(YC(z))
+    return (float(px[0]) * (1 + out / max(abs(float(px[0])), 0.05)), yc + (float(py[0]) - yc) * (1 + out / max(abs(float(py[0]) - yc), 0.05)), z)
+seam_mat = black_matte
+nose_bits.append(kit.tube('cowl_seam_aft', Bs([on_skin(-0.045, a) for a in np.linspace(-math.pi * 0.62, math.pi * 0.62, 31)]), 0.0028, mat=seam_mat, verts=5))
+for s_ in (1, -1):
+    nose_bits.append(kit.tube('cowl_split_%d' % s_, Bs([on_skin(z, s_ * math.pi / 2) for z in np.linspace(-0.80, -0.05, 12)]), 0.0028, mat=seam_mat, verts=5))
+    for k, z in enumerate(np.linspace(-0.72, -0.12, 6)):
+        p_ = on_skin(float(z), s_ * math.pi / 2, 0.003)
+        nose_bits.append(kit.cylinder('cowl_fastener_%d%d' % (s_ > 0, k), 0.009, 0.004, B((p_[0], p_[1] + 0.015, p_[2])), mat=alu_dull, verts=8, axis='x'))
+_od = [(0.07, -0.47), (0.21, -0.47), (0.21, -0.27), (0.07, -0.27)]
+def _top_y(x, z):
+    ys = np.linspace(float(YC(z)), float(TOP(z)), 200)
+    return float(ys[np.nonzero(skin_x(z, ys) >= x)[0][-1]]) + 0.0015
+_pts = []
+for i in range(4):
+    (x0, z0), (x1, z1) = _od[i], _od[(i + 1) % 4]
+    for t in np.linspace(0, 1, 6)[:-1]:
+        x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+        _pts.append((x, _top_y(x, z), z))
+nose_bits.append(kit.tube('oil_door', Bs(_pts), 0.0014, mat=seam_mat, verts=5, closed=True))
 nose_bits.append(kit.tube('exhaust_lip', Bs([(0.2, 0.703, -0.226), (0.2015, 0.699, -0.218)]), 0.034, mat=steel_dk, verts=12))
 
 # ─────────────────────────────── undercarriage ───────────────────────────────
