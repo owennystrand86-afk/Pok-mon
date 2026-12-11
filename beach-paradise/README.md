@@ -40,7 +40,7 @@ It needs WebGL 2 and an internet connection the first time (for three.js and the
 | Door and windows | Look at the cabin door or a window and press `E` to open or close it | The button that appears |
 | Fly the biplane | `E` beside it on the beach, then `W`/`S` throttle, mouse or arrow keys for the stick (pull back to climb), `A`/`D` roll; land gently on the wheels and press `E` to climb out | Joystick for the stick (push forward to dive), ▲▼ throttle, drag to look around |
 | Drive the submarine | Walk the floating walkway from the end of the dock and press `E` by the sub: you climb up the sail and down the hatch into the control room. `W`/`S` drive, `A`/`D` turn, `Space` rise, `C` dive, `Shift` faster, `V` (or the View button at the top of the screen) switches between the control room, the bow camera and a view from outside, `X` sonar, `R` radar, `L` lights. `E` stands you up to walk round the control room; `E` at the chair to drive again, at the ladder to climb out of the hatch | Joystick, ▲▼ to rise and dive, View and Sonar buttons |
-| Hot tub and pool | Out of the cabin's back door onto the deck. `E` at the power box opens its controls: power, bubbles, jets (low or high), the heater (26–40 °C), draining and filling the tub and the pool, and the underwater lights. `E` by the tub to sit in it; in the pool or the tub, `E` (or `Space`) climbs you out onto the deck | The button that appears, ▲ to climb out |
+| Hot tub and pool | Out of the cabin's back door onto the deck. `E` at the power box (or the hot tub's panel) opens its controls: power, bubbles, jets (low or high), the heater (26–40 °C), draining and filling the tub and the pool, and the underwater lights. `E` by the tub to sit in it; in the pool or the tub, `E` (or `Space`) climbs you out onto the deck | The button that appears, ▲ to climb out |
 | Drain pump | `E` on the yellow pump by the cabin's back door to pick it up (its hose comes with it); click (or `F`) to set it down, best in some water. You're then holding the hose, which pays out as far as you walk: take it where you want the water to go and click to set it down. While the pump is under water it pumps. `E` on the hose's end to move it, or pick the pump up again to move both | Pick up, then Place |
 | Drive the motorboat | `E` beside it, then `W`/`S` throttle, `A`/`D` steer, `Shift` full speed, `L` headlights, `E` to stand up on the deck (or step onto the dock). Walk around the deck, jump over the side to swim, `E` near the helm to drive again; from the water, swim up to the boat and press `Space` to climb aboard. Drive up the river from the sea and straight at the bottom of the waterfall to climb it | Joystick, Lights button, Get out button |
 | Ride the river on the inner tube | `E` beside the tube at the waterfall pool, `A`/`D` steer, `W` paddle | Joystick, Get off button |
@@ -142,9 +142,12 @@ Settings are remembered in your browser.
   roof, flower boxes, a woodpile and stepping stones down to the beach; inside, a bigger fire whose
   flickering light fills the room. Indoors, the outside sounds muffled, less so the nearer you are
   to an open door or window.
-- A back deck with a log-edged swimming pool and a cedar hot tub that spills into it: bubbles,
-  jets, steam on a cool night, underwater lights, and a power box to run it all (other players
-  see your settings). A drain pump on a hose that pays out as far as you take it, lies on the ground, drapes over edges and
+- A back deck with a pool modelled in Blender: stone coping, a tiled waterline, a shallow end
+  that slopes down to a 1.95 m deep end, steps, a ladder and underwater lights that glow at night.
+  Beside it a modern square hot tub with jets, pillows, a waterfall, steam on a cool night and a
+  control panel showing the live temperature. Behind them an equipment pad (pump, sand filter,
+  heater, valves and a power box) moves its handles and gauge as you use the controls (other
+  players see your settings). A drain pump on a hose that pays out as far as you take it, lies on the ground, drapes over edges and
   wraps round walls and trees; drop the pump in the pool and lay the hose to the sea to drain it,
   or the other way round to fill it, or onto the sand where the water soaks in and runs.
 - Digging with the shovel cuts the grass, which flies off in clippings.
