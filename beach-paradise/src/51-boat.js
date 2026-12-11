@@ -85,11 +85,11 @@ function buildStandInBoat(grp, u, navMat) {
     const shape = new THREE.Shape([...pts.map(([x, z]) => new THREE.Vector2(x, -z)), ...pts.slice().reverse().map(([x, z]) => new THREE.Vector2(-x, -z))]);
     parts.push(prep(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, DECK_Y, 0), [0.85, 0.84, 0.8]));
   }
-  for (const b of DECK_BOXES) parts.push(bx(2 * b.hx, b.h, b.z1 - b.z0, white, 0, DECK_Y + b.h / 2, (b.z0 + b.z1) / 2));
+  for (const b of DECK_BOXES) { const h = Math.min(b.h, 0.9); parts.push(bx(2 * b.hx, h, b.z1 - b.z0, white, 0, DECK_Y + h / 2, (b.z0 + b.z1) / 2)); }
   parts.push(bx(0.42, 0.62, 0.5, [0.16, 0.17, 0.19], 0, 1.2, 3.05), bx(0.16, 0.9, 0.26, [0.16, 0.17, 0.19], 0, 0.5, 3.08));
   parts.push(bx(0.04, 0.06, 0.12, [1, 0.12, 0.08], -0.62, 1.3, -2.45), bx(0.04, 0.06, 0.12, [0.1, 1, 0.3], 0.62, 1.3, -2.45));
   const g = mergeGeos(parts.map(stripGeo)), mesh = new THREE.Mesh(g, propMatDouble); mesh.castShadow = mesh.receiveShadow = true; grp.add(mesh);
-  const wheel = new THREE.Group(); wheel.position.set(0, DECK_Y + 0.98, -0.2); wheel.rotation.x = -0.95; grp.add(wheel);
+  const wheel = new THREE.Group(); wheel.position.set(0, DECK_Y + 0.98, -0.02); wheel.rotation.x = -0.6; grp.add(wheel);
   wheel.add(new THREE.Mesh(prep(new THREE.TorusGeometry(0.16, 0.014, 6, 24), [0.8, 0.8, 0.82]), propMat));
   const throttle = new THREE.Group(); throttle.position.set(0.47, DECK_Y + 0.82, -0.45); grp.add(throttle);
   throttle.add(new THREE.Mesh(prep(new THREE.BoxGeometry(0.04, 0.2, 0.03).translate(0, 0.1, 0), [0.2, 0.2, 0.22]), propMat));
@@ -133,6 +133,7 @@ function boatPhysics(b, dt, thr) {
       const hw = k === 0 ? boatWaterLevel(wx, wz, t) : b.hNow[i];
       if (k === 0) { (b.hNow || (b.hNow = new Float32Array(HULL_PTS.length)))[i] = hw; }
       const wvy = b.hInit ? (hw - b.hPrev[i]) / dt : 0;
+      if (i === 0 && k === 0) b.bowWv = wvy;
       const sub = hw - y;
       if (sub <= 0) continue;
       wet++;
@@ -198,10 +199,12 @@ const SWAMP_ZC = 0.1;         // the middle of the cockpit, in hull z
 function boatSwamp(b, dt, t) {
   const S = b.sw, sp = Math.abs(b.speed || 0), c = Math.cos(b.yaw), s = Math.sin(b.yaw);
   let ship = 0;
-  if (b.airT <= 0) for (const [lx, ly, lz, k] of SHEER_PTS) {
-    const y = b.y + ly - lz * b.pitch + lx * b.roll, sub = boatWaterLevel(b.x + lx * c + lz * s, b.z - lx * s + lz * c, t) - y;
+  // the bow driving down into a rising wave face rams deeper than where it stands (the bow wave climbs it)
+  const ram = Math.max(0, (b.bowWv || 0) - (b.vy - SHEER_PTS[0][2] * b.pv)) * 0.1 * smoothstep(4, 12, sp);
+  if (b.airT <= 0) SHEER_PTS.forEach(([lx, ly, lz, k], i) => {
+    const y = b.y + ly - lz * b.pitch + lx * b.roll, sub = boatWaterLevel(b.x + lx * c + lz * s, b.z - lx * s + lz * c, t) - y + (i === 0 ? ram : i < 3 ? ram * 0.5 : 0);
     if (sub > 0.03) ship += Math.min(sub - 0.03, 0.8) * k;
-  }
+  });
   S.ship = ship;
   const w0 = b.water || 0;
   let w = w0 + ship * (2.5 + sp * 0.3) * dt;
@@ -252,9 +255,9 @@ function boatSwampHitsPlayer(b, k, fx, fz) {
 }
 // the water sloshing about on deck: a sheet over the cockpit whose height is worked out in the vertex shader
 function bilgeWaterMesh(grp) {
-  const NZ = 30, NX = 12, z0 = -2.6, z1 = 2.7, pos = [], idx = [];
+  const NZ = 28, NX = 12, z0 = -2.15, z1 = 2.7, pos = [], idx = [];
   for (let i = 0; i <= NZ; i++) {
-    const z = lerp(z0, z1, i / NZ), hw = Math.max(0.05, hullHalfJS(z) - 0.15 - 0.1 * smoothstep(1.2, 2.7, z) * 0);
+    const z = lerp(z0, z1, i / NZ), hw = Math.max(0.05, hullHalfJS(z) - 0.16 - 0.12 * (1 - smoothstep(-2.2, -1.0, z)));
     for (let j = 0; j <= NX; j++) pos.push((j / NX * 2 - 1) * hw, 0, z);
   }
   for (let i = 0; i < NZ; i++) for (let j = 0; j < NX; j++) { const a = i * (NX + 1) + j, b = a + 1, c = a + NX + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -262,7 +265,7 @@ function bilgeWaterMesh(grp) {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, DECK_Y, 0), 3.2);
   const uni = { uBwLvl: { value: DECK_Y }, uBwS: { value: new THREE.Vector2() }, uBwRip: { value: 0 } };
-  const mat = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.05, 0.16, 0.15, THREE.SRGBColorSpace), roughness: 0.06, metalness: 0, transparent: true, depthWrite: false }), {
+  const mat = patch(new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.06, 0.27, 0.25, THREE.SRGBColorSpace), roughness: 0.06, metalness: 0, transparent: true, depthWrite: false }), {
     key: 'bilge', uniforms: uni,
     vHead: 'uniform float uBwLvl; uniform vec2 uBwS; uniform float uBwRip; varying float vBwD;',
     vBegin: `float bwr = uBwRip * (sin(position.x * 7.0 + position.z * 3.0 + uTime * 5.3) + sin(position.z * 5.0 - position.x * 2.0 - uTime * 4.1)) * 0.5;
@@ -270,11 +273,15 @@ function bilgeWaterMesh(grp) {
     vNormal: 'objectNormal = normalize(vec3(-uBwS.x, 1.0, -uBwS.y) + vec3(cos(position.x * 7.0 + position.z * 3.0 + uTime * 5.3) * uBwRip * 3.0, 0.0, cos(position.z * 5.0 - position.x * 2.0 - uTime * 4.1) * uBwRip * 2.0));',
     fHead: 'varying float vBwD;' + GLOSS_HEAD,
     fColor: `if (vBwD < 0.004) discard;
-      diffuseColor.rgb = mix(vec3(0.35, 0.42, 0.38), diffuseColor.rgb, smoothstep(0.0, 0.12, vBwD));
-      diffuseColor.a = 0.25 + 0.55 * smoothstep(0.0, 0.16, vBwD);`,
-    fLight: glossLight(0.9, false),
+      // clear and pale where it is a film on the sole, green-grey where it stands deep, a line of froth at its edge
+      diffuseColor.rgb = mix(vec3(0.5, 0.6, 0.56), diffuseColor.rgb, smoothstep(0.0, 0.1, vBwD));
+      diffuseColor.a = 0.4 + 0.45 * smoothstep(0.0, 0.14, vBwD);
+      float bwFoam = (1.0 - smoothstep(0.004, 0.02, vBwD)) * (0.55 + 0.45 * sin(vWPos.x * 23.0 + vWPos.z * 17.0 + uTime * 2.0));
+      diffuseColor = mix(diffuseColor, vec4(0.92, 0.95, 0.94, 0.85), clamp(bwFoam, 0.0, 1.0));`,
+    fLight: glossLight(1.6, false),
   });
-  const mesh = new THREE.Mesh(g, mat); mesh.visible = false; mesh.renderOrder = 6; mesh.layers.set(2); mesh.userData.layerSet = true; mesh.userData.noGhost = true;
+  // drawn with the solid things (layer 0, after them): it is inside the hull, where the sea is cut away anyway
+  const mesh = new THREE.Mesh(g, mat); mesh.visible = false; mesh.renderOrder = 6; mesh.layers.set(0); mesh.userData.layerSet = true; mesh.userData.noGhost = true;
   mesh.userData.uni = uni; grp.add(mesh);
   return mesh;
 }

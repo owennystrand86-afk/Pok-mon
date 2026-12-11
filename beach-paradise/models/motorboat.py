@@ -284,7 +284,7 @@ for sx in (1, -1):
     for i in range(len(rows_) - 1):
         for j in range(nc - 1):
             a = i * nc + j
-            fs.append((a, a + nc, a + nc + 1, a + 1) if sx > 0 else (a, a + 1, a + nc + 1, a + nc))
+            fs.append((a, a + nc, a + nc + 1, a + 1) if sx < 0 else (a, a + 1, a + nc + 1, a + nc))   # facing into the cockpit
     o = kit.mesh_object('liner_%d' % sx, vs, fs, gel_liner)
     kit.shade_smooth(o, 40)
     liner.append(o)
