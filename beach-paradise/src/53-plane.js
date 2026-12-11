@@ -68,7 +68,7 @@ function plSetupPoints() {
   add('nosewheel', PL.nose.clone().add(lo), { s: PL.noseSusp });
   for (const sd of [-1, 1]) add('tip', new THREE.Vector3(Math.abs(PL.tip.x) * sd, PL.tip.y, PL.tip.z), { side: sd });
   add('nose', M(0, 0.62, -0.62)); add('nose', M(0, 1.2, -1.12));                         // the cowl's chin, the spinner
-  add('belly', M(0, 0.64, 0.6)); add('belly', M(0, 0.70, 2.6)); add('belly', M(0, 0.86, 4.6));
+  add('belly', M(0, 0.62, 0.6)); add('belly', M(0, 0.635, 2.6)); add('belly', M(0, 0.81, 4.6));
   add('tail', M(0, 0.95, 6.45));                                                         // the tie-down ring under the tail
   add('top', M(0, 2.12, 1.4)); add('top', M(0, 2.62, 6.55)); add('top', M(0, 1.6, -0.6));
   // probes for trees and walls: along both leading edges (inside and outside the break), the gear and the fuselage
@@ -684,7 +684,7 @@ function planeAnimate(dt, pitchIn, rollIn, sf) {
   const D = Math.PI / 180;
   PLANE.propA -= PLANE.rpm * dt;                                        // clockwise as the pilot sees it
   plPose('prop', 0, 0, PLANE.propA);
-  if (PLANE.disc) { PLANE.disc.material.opacity = smoothstep(18, 46, PLANE.rpm) * 0.28; PLANE.disc.visible = PLANE.disc.material.opacity > 0.01 && !PLANE.propBroken; }
+  if (PLANE.disc) { PLANE.disc.material.opacity = smoothstep(18, 46, PLANE.rpm) * 0.17; PLANE.disc.visible = PLANE.disc.material.opacity > 0.01 && !PLANE.propBroken; }
   // the blades blur into the disc at speed (the spinner stays)
   if (PLANE.blades) for (const m of PLANE.blades) m.visible = PLANE.rpm < 46;
   // control surfaces follow the yoke (the rudder is coordinated with it)

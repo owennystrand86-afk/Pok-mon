@@ -185,7 +185,7 @@ lens_red = kit.material('lens_red', '#c41010', rough=0.15, emissive='#ff2010', e
 lens_green = kit.material('lens_green', '#10a040', rough=0.15, emissive='#20ff60', emissive_strength=0.35)
 lens_white = kit.material('lens_white', '#e8e8e0', rough=0.1, emissive='#ffffff', emissive_strength=0.25)
 lamp = kit.lib('chrome', 'lamp_reflector', rough=0.1)
-glass = kit.material('window', '#b4c4c8', rough=0.04, alpha=0.10, blend='blend', double_sided=False, cast_shadow=False, coat=0.0, env=0.7)
+glass = kit.material('window', '#46545c', rough=0.03, alpha=0.42, blend='blend', double_sided=False, cast_shadow=False, coat=0.0, env=1.0)    # one-sided: tinted from outside, clear from the seats
 rubber_seal = kit.material('seal', '#1a1a1b', rough=0.7)
 nonskid = kit.material('wing_walk', '#2b2b2b', rough=0.92, detail='nonskid', detail_strength=0.8)
 inside_paint = kit.material('cabin_paint', '#8f8a80', rough=0.7, env=0.6)
@@ -196,7 +196,7 @@ inside_paint = kit.material('cabin_paint', '#8f8a80', rough=0.7, env=0.6)
 TOP = pchip([-0.875, -0.84, -0.55, -0.25, 0.0, 0.09, 0.36, 0.63, 0.75, 2.20, 2.32, 2.55, 2.85, 3.15, 3.6, 4.5, 5.5, 6.3, 6.78],
             [1.415, 1.44, 1.475, 1.505, 1.53, 1.54, 1.76, 1.932, 1.938, 1.938, 1.93, 1.865, 1.775, 1.70, 1.635, 1.575, 1.535, 1.505, 1.485])
 BOT = pchip([-0.875, -0.84, -0.6, -0.3, 0.0, 0.3, 0.7, 1.2, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 6.6, 6.78],
-            [0.925, 0.885, 0.815, 0.775, 0.75, 0.695, 0.648, 0.632, 0.632, 0.648, 0.675, 0.755, 0.845, 0.945, 1.02, 1.05])
+            [0.875, 0.835, 0.775, 0.735, 0.705, 0.655, 0.618, 0.605, 0.607, 0.628, 0.665, 0.75, 0.843, 0.945, 1.02, 1.05])
 WID = pchip([-0.875, -0.84, -0.7, -0.5, -0.25, 0.0, 0.4, 0.9, 1.6, 2.1, 2.6, 3.2, 4.0, 5.0, 6.0, 6.6, 6.78],
             [0.375, 0.40, 0.44, 0.47, 0.495, 0.512, 0.54, 0.552, 0.55, 0.535, 0.495, 0.43, 0.355, 0.27, 0.19, 0.14, 0.12])
 YC = pchip([-0.875, 0.0, 1.0, 2.2, 3.0, 4.0, 5.5, 6.78], [1.16, 1.13, 1.12, 1.15, 1.18, 1.21, 1.24, 1.27])
@@ -308,8 +308,8 @@ def pillar_y(z, off=0.0):
 
 
 DOOR_POLY = rounded_poly([(0.20, 0.755), (0.20, 1.40), (0.655, 1.885), (1.46, 1.885), (1.46, 0.755)], 0.045)
-DWIN_POLY = rounded_poly([(0.29, 1.23), (0.29, 1.43), (0.665, 1.84), (1.39, 1.84), (1.39, 1.23)], 0.06)
-RSW_POLY = rounded_poly([(1.56, 1.23), (1.56, 1.845), (2.12, 1.845), (2.40, 1.64), (2.50, 1.40), (2.42, 1.23)], 0.06)
+DWIN_POLY = rounded_poly([(0.29, 1.29), (0.29, 1.43), (0.665, 1.84), (1.39, 1.84), (1.39, 1.29)], 0.06)
+RSW_POLY = rounded_poly([(1.56, 1.29), (1.56, 1.845), (2.12, 1.845), (2.40, 1.64), (2.50, 1.42), (2.42, 1.29)], 0.06)
 RW_POLY = [(2.30, 1.80), (2.30, 2.4), (3.32, 2.4), (3.32, 1.60), (3.10, 1.625)]
 STEP_Z = 1.20
 
@@ -696,7 +696,7 @@ for s in (1, -1):
         o.data.transform(Matrix.Translation(Vector(B((s * WH_X, WH_Y, WH_Z)))))
     wheels['wheel_' + sd] = ob
     # the spring-steel leg: a tapered flat bar from under the cabin out and down to the axle
-    root, axle = (s * 0.40, 0.655, WH_Z - 0.02), (s * (WH_X - 0.105), WH_Y + 0.015, WH_Z)
+    root, axle = (s * 0.40, 0.63, WH_Z - 0.02), (s * (WH_X - 0.105), WH_Y + 0.015, WH_Z)
     mid = tuple(root[i] * 0.45 + axle[i] * 0.55 + (0, 0.025, 0)[i] for i in range(3))
     leg = kit.strap('gear_leg_' + sd, Bs([root, mid, axle]), [0.085, 0.072, 0.058], 0.03, mat=gear_paint, width_axis=(0, 1, 0), smooth=3)
     kit.bevel(leg, 0.006, angle=40)
@@ -714,7 +714,7 @@ for s in (1, -1):
     for k in range(4):
         gear_fixed.append(kit.box('step_rib_%s%d' % (sd, k), (0.09, 0.004, 0.006), B((sp[0], sp[1] - 0.058, sp[2] - 0.225 + k * 0.016)), mat=nonskid))
     # the root fairing where the leg leaves the belly
-    gear_fixed.append(kit.sphere('leg_fairing_' + sd, 0.09, B((s * 0.42, 0.66, WH_Z - 0.02)), mat=paint, segments=14, rings=8, scale=(0.9, 1.6, 0.45)))
+    gear_fixed.append(kit.sphere('leg_fairing_' + sd, 0.09, B((s * 0.42, 0.635, WH_Z - 0.02)), mat=paint, segments=14, rings=8, scale=(0.9, 1.6, 0.45)))
 
 # nose gear: the oleo strut on the steering axis, torque links, the fork and the wheel
 ax0, ax1 = np.array(NOSE_AX[0]), np.array(NOSE_AX[1])
@@ -1276,17 +1276,18 @@ for s in (1, -1):
 for s in (1, -1):
     def lining(gz, gy, s=s):
         return s * (skin_x(gz, gy) - 0.018)
-    zs, ys = np.linspace(0.24, 1.42, 10), np.linspace(0.80, 1.21, 5)
+    zs, ys = np.linspace(0.24, 1.42, 10), np.linspace(0.80, 1.27, 5)
     verts = [(float(lining(z, y)), float(y), float(z)) for z in zs for y in ys]
     faces = [(i * 5 + j, i * 5 + j + 1, (i + 1) * 5 + j + 1, (i + 1) * 5 + j) for i in range(9) for j in range(4)]
     lp = gmesh('door_lining_%d' % s, verts, faces, trim_beige, [(v[2], v[1]) for f in faces for v in [verts[k] for k in f]], smooth=30)
+    face_dir(lp, (-s, 0, 0))
     face_dir(lp, (-s, 0, 0))
     doors[s].append(lp)
     doors[s].append(kit.box('armrest_%d' % s, (0.07, 0.42, 0.06), B((s * (float(skin_x(0.9, 1.10)) - 0.06), 1.10, 0.92)), mat=vinyl, bevel=0.02))
     doors[s].append(kit.box('inner_handle_%d' % s, (0.02, 0.10, 0.02), B((s * (float(skin_x(1.3, 1.18)) - 0.035), 1.18, 1.30)), mat=chrome, bevel=0.006))
     doors[s].append(kit.box('window_crank_%d' % s, (0.03, 0.05, 0.02), B((s * (float(skin_x(0.6, 1.26)) - 0.03), 1.26, 0.6)), mat=chrome, bevel=0.006))
     # rear sidewall panel and a pocket
-    zs, ys = np.linspace(1.50, 2.40, 6), np.linspace(0.78, 1.21, 4)
+    zs, ys = np.linspace(1.50, 2.40, 6), np.linspace(0.78, 1.27, 4)
     verts = [(float(s * (skin_x(z, y) - 0.02)), float(y), float(z)) for z in zs for y in ys]
     faces = [(i * 4 + j, i * 4 + j + 1, (i + 1) * 4 + j + 1, (i + 1) * 4 + j) for i in range(5) for j in range(3)]
     cabin.append(face_dir(gmesh('sidewall_%d' % s, verts, faces, trim_beige, [(v[2], v[1]) for f in faces for v in [verts[k] for k in f]], smooth=30), (-s, 0, 0)))
@@ -1585,7 +1586,7 @@ meta = dict(kind='vehicle', com=[0.0, 1.12, 1.00],
                       flap=[X_FLAP0, X_FLAP1], aileron=[X_AIL0, X_AIL1], strut=X_STRUT),
             tail=dict(stab_y=ST_Y, stab_span=ST_SPAN, fin_top=FIN_TOP, z=6.6),
             prop=dict(y=HUB[1], z=HUB[2], r=PROP_R), flaps=dict(deg=[0, 10, 20, 30], slide=[0, -0.13, 0.20]),
-            body=dict(nose=-1.13, tail=7.26, top=1.94, bottom=0.632, half_width=0.555, floor=FLOOR),
+            body=dict(nose=-1.157, tail=7.26, top=1.94, bottom=0.605, half_width=0.555, floor=FLOOR),
             registration=REG)
 stats = kit.export_bpk('c172', lods=[(0.4, 24), (0.13, 70)], meta=meta, ao=False)
 print('wing area %.2f m2' % AREA)
