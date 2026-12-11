@@ -10,7 +10,7 @@ const CW = 5.0, CD = 3.5, CWALL = 2.6, CPORCH = 6.0;
 // the underside of the roof boards is y = CROOF - CSLOPE * |z| (models/cabin_layout.py); the porch roof's eave
 const CROOF = 5.334, CSLOPE = 0.70, CRIDGE = CROOF, CPEAVE = CPORCH + 0.32;
 const CABIN = {
-  x: 0, z: 0, yaw: 0, floor: 0, group: null, fireOn: false, lampsOn: 0, inside: false, spawn: null,
+  x: 0, z: 0, yaw: 0, floor: 0, group: null, fireOn: false, lampsOn: 0, dayFill: 0.25, inside: false, spawn: null,
   tea: 0, fan: null, fanA: 0, flames: null, sleepT: -1, sleepTo: 0, model: null, interior: null, bulbs: [],
   uniforms: { uLamps: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uLampCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uCabinInv: { value: new THREE.Matrix4().makeTranslation(1e5, 0, 0) }, uDoorOpen: { value: 1 }, uLampFill: { value: new THREE.Vector3() } },
 };
@@ -472,7 +472,7 @@ function makeFlames() {
   grp.userData.mat = mat; grp.userData.logMat = logMat;
   return grp;
 }
-const _cabOp = new THREE.Vector3();
+const _cabOp = new THREE.Vector3(), _cabDay = new THREE.Vector3();
 function updateCabin(dt, t) {
   if (!CABIN.group) return;
   if (CABIN.destroyed) { CABIN.inside = false; return; }
@@ -486,7 +486,9 @@ function updateCabin(dt, t) {
   for (let i = 0; i < 3; i++) { const p = CABIN.lampPos[i]; L[i].set(p.x, p.y, p.z, lamp[i]); LC[i].set(1.0, 0.56, 0.24); }   // warm tungsten
   const fo = CABIN.flames.userData.mat.uniforms.uOn.value;
   const fp = CABIN.lampPos[3]; L[3].set(fp.x + Math.sin(t * 5.3) * 0.05, fp.y + Math.sin(t * 3.1) * 0.04, fp.z + Math.sin(t * 4.2) * 0.05, 2.4 * flick * fo); LC[3].set(1.0, 0.45, 0.14);
-  CABIN.uniforms.uLampFill.value.set(1.0, 0.6, 0.3).multiplyScalar(0.03 * CABIN.lampsOn + 0.04 * fo * flick);
+  // by day the windows and the open door fill the rooms with soft daylight bounced off the floor and the logs
+  const dayFill = CABIN.dayFill * smoothstep(0.15, 0.6, ENV.daylight) * (1 - 0.6 * WX.cur.dark);
+  CABIN.uniforms.uLampFill.value.set(1.0, 0.6, 0.3).multiplyScalar(0.03 * CABIN.lampsOn + 0.04 * fo * flick).add(_cabDay.set(1.0, 0.93, 0.82).multiplyScalar(dayFill));
   { const gl = CABIN.flames.userData.glow; if (gl) { gl.material.opacity = fo * (0.3 + 0.25 * flick); gl.scale.set(1.0 + 0.2 * flick, 0.85 + 0.25 * flick, 1); } }
   CABIN.flames.userData.logMat.uniforms.uOn.value = fo;
   // the bulbs in the lamps and lanterns glow with the lights

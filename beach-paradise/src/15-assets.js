@@ -387,7 +387,8 @@ const ASSET_FNORMAL = /* glsl */`
   vec3 bpR1 = cross(bpSy, normal), bpR2 = cross(normal, bpSx);
   float bpDet = dot(bpSx, bpR1) * faceDirection;
   vec3 bpGrad = sign(bpDet) * (dFdx(bpH) * bpR1 + dFdy(bpH) * bpR2);
-  normal = normalize(abs(bpDet) * normal - bpGrad);
+  vec3 bpNn = abs(bpDet) * normal - bpGrad; float bpNl = dot(bpNn, bpNn);
+  if (bpNl > 1e-24) normal = bpNn * inversesqrt(bpNl);                // seen edge-on the slopes vanish: keep the normal (no NaN sparkles)
 }
 #endif
 `;

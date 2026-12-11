@@ -636,6 +636,20 @@ def boards_on(name, z0, z1, ytop, w=0.14, x0=-GABLE_X - 0.04, x1=GABLE_X + 0.04)
 boards_on('board_b', 0.0, EAVE_Z + 0.03, lambda z: rafter_bottom(z) + RV)
 boards_on('board_f', -CD, 0.0, lambda z: rafter_bottom(z) + RV)
 boards_on('board_p', -PORCH_EAVE - 0.03, -CD, lambda z: roof_under(z), x0=-CW - 0.35, x1=CW + 0.35)
+# inside each gable a frieze board runs up under the roof boards, over the sloped log cuts (the sky showed through there)
+for sx in (-1, 1):
+    xf = sx * (CW - LOG_W - 0.014)
+    for z0, z1 in ((-CD + 0.06, 0.0), (0.0, CD - 0.06)):
+        hh = 0.2
+        y0_, y1_ = rafter_bottom(z0) + RV - hh / 2 + 0.01, rafter_bottom(z1) + RV - hh / 2 + 0.01
+        beam('frieze_%d_%d' % (sx, int(z0 * 10)), (xf, y0_, z0), (xf, y1_, z1), 0.028, hh, M_TIMBER, up=(0, 1, 0), bevel=0.004, group='timber')
+    # and a mortar backing inside the gable logs, so no chink at the sloped log ends or beside the ridge pole lets the sky in
+    for sz in (-1, 1):
+        zz = sz * (CD + 0.02)
+        pts = [(0.0, SEAT_Y - 0.05), (zz, SEAT_Y - 0.05), (zz, rafter_bottom(CD) + RV + 0.02), (0.0, rafter_bottom(0) + RV + 0.02)]
+        if sz < 0:
+            pts = pts[::-1]
+        quad_beam('gable_back_%d_%d' % (sx, sz), pts, (sx * (CW - 0.06), sx * (CW - 0.035)) if sx > 0 else (sx * (CW - 0.035), sx * (CW - 0.06)), M_CHINK, bevel=0, group='chink')
 
 # the steel: panels with standing seams, a ridge cap, drip edges, rake trim
 steel = []
