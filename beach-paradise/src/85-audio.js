@@ -207,6 +207,7 @@ const AUDIO = (() => {
       else if (surface === 'grass' || surface === 'path') burst(amb, NB.white, { dur: 0.12, gain: 0.04 * k, filters: [biq('bandpass', surface === 'path' ? 900 : 2200, 0.8)], attack: 0.01 });
       else if (surface === 'rock') { burst(amb, NB.white, { dur: 0.05, gain: 0.04 * k, filters: [biq('bandpass', 2400, 1.5)], attack: 0.002 }); }
       else if (surface === 'wood') { tone(amb, { f0: rand(160, 200), f1: 120, dur: 0.09, gain: 0.07 * k, attack: 0.002 }); burst(amb, NB.white, { dur: 0.04, gain: 0.03, filters: [biq('bandpass', 1800, 2)], attack: 0.001 }); }
+      else if (surface === 'metal') { tone(amb, { f0: rand(300, 360), f1: 240, dur: 0.07, gain: 0.05 * k, attack: 0.002, filter: biq('bandpass', 700, 2) }); burst(amb, NB.white, { dur: 0.03, gain: 0.025, filters: [biq('bandpass', 3200, 2)], attack: 0.001 }); }
       else if (surface === 'water') burst(amb, NB.white, { dur: 0.32, gain: 0.05 + Math.min(depth, 0.8) * 0.08, filters: [biq('bandpass', rand(900, 1600), 0.8)], attack: 0.03 });
     },
     splash(k = 1) { if (!ready) return; burst(amb, NB.white, { dur: 0.6 + k * 0.3, gain: 0.12 * k, filters: [biq('bandpass', 1300, 0.6)], attack: 0.01 }); burst(amb, NB.brown, { dur: 0.4, gain: 0.25 * k, filters: [biq('lowpass', 300)], attack: 0.01 }); },
@@ -318,6 +319,8 @@ const AUDIO = (() => {
     creak(k) { if (!ready) return; tone(master, { type: 'sawtooth', f0: rand(60, 110), f1: rand(40, 70), dur: rand(0.6, 1.6), gain: 0.05 + k * 0.08, vib: 6, vibRate: rand(8, 20), filter: biq('lowpass', 500, 4) }); },
     beep() { if (!ready) return; tone(master, { type: 'square', f0: 1320, f1: 1320, dur: 0.12, gain: 0.025 }); },
     ping() { if (!ready) return; tone(master, { type: 'sine', f0: 1480, f1: 1460, dur: 2.2, gain: 0.06, attack: 0.003 }); tone(master, { t: 0.9, type: 'sine', f0: 1480, f1: 1460, dur: 1.2, gain: 0.015 }); },
+    // the ballast vents opening: a long roar of air, then the sea closing over her deck
+    vent(k = 1) { if (!ready) return; burst(master, NB.white, { dur: 2.2, gain: 0.16 * k, filters: [biq('bandpass', 700, 0.5)], attack: 0.05 }); burst(master, NB.brown, { t: 0.4, dur: 2.4, gain: 0.3 * k, filters: [biq('lowpass', 260)], attack: 0.2 }); },
     implode() {
       if (!ready) return;
       burst(master, NB.brown, { dur: 2.6, gain: 1.0, filters: [biq('lowpass', 160)], attack: 0.002 });
