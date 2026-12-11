@@ -143,11 +143,11 @@ def image(name, pixels, srgb=True, fmt='WEBP', quality=82, wrap='repeat'):
 
 
 # the three ways a detail texture acts, per kind: (base colour, roughness, relief depth in metres)
-DETAIL_K = {'wood': (0.42, 0.22, 0.00035), 'brushed': (0.16, 0.30, 0.00008), 'weave': (0.30, 0.10, 0.00030), 'grunge': (0.20, 0.25, 0.00012)}
+DETAIL_K = {'wood': (0.42, 0.22, 0.00035), 'brushed': (0.16, 0.30, 0.00008), 'weave': (0.30, 0.10, 0.00030), 'grunge': (0.20, 0.25, 0.00012), 'nonskid': (0.22, 0.30, 0.00045)}
 
 
 def detail_texture(kind):
-    """One of the built-in tileable detail textures ('wood', 'brushed', 'weave', 'grunge'), registered once."""
+    """One of the built-in tileable detail textures ('wood', 'brushed', 'weave', 'grunge', 'nonskid'), registered once."""
     name = 'detail_' + kind
     if name not in _S['images']:
         image(name, bptex.GENERATORS[kind](), srgb=False, quality=80)

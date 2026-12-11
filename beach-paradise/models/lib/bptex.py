@@ -116,6 +116,20 @@ def grunge(h=256, w=256, seed=11):
     return _norm(0.5 + 0.5 * a + 0.35 * b - 0.45 * pits, 0.08, 0.92)
 
 
-GENERATORS = {'wood': wood, 'brushed': brushed, 'weave': weave, 'grunge': grunge}
+def nonskid(h=256, w=256, cells=24, seed=17):
+    """Moulded non-skid on a boat deck: a close grid of small raised diamonds (a few millimetres each) with
+    softly rounded tops, slightly irregular as moulds wear, between flat valleys."""
+    y = np.arange(h, dtype=np.float32)[:, None] * (cells / h)
+    x = np.arange(w, dtype=np.float32)[None, :] * (cells / w)
+    u, v = (x + y) * 0.5, (x - y) * 0.5                 # the grid turned 45 degrees: diamonds
+    fu, fv = u - np.floor(u) - 0.5, v - np.floor(v) - 0.5
+    d = np.maximum(np.abs(fu), np.abs(fv)) * 2.0        # 0 at the middle of a diamond, 1 at its edge
+    bump = np.clip((0.82 - d) / 0.32, 0, 1) ** 0.7
+    wob = tile_fbm(h, w, 8, 8, 3, 0.5, seed) - 0.5
+    grit = tile_fbm(h, w, 128, 128, 2, 0.5, seed + 3) - 0.5
+    return _norm(0.25 + 0.6 * bump + 0.18 * wob + 0.12 * grit, 0.1, 0.9)
+
+
+GENERATORS = {'wood': wood, 'brushed': brushed, 'weave': weave, 'grunge': grunge, 'nonskid': nonskid}
 # how much of the world one repeat covers, in metres (u along the grain, v across it)
-TILE_M = {'wood': (0.50, 0.125), 'brushed': (0.20, 0.05), 'weave': (0.048, 0.048), 'grunge': (0.30, 0.30)}
+TILE_M = {'wood': (0.50, 0.125), 'brushed': (0.20, 0.05), 'weave': (0.048, 0.048), 'grunge': (0.30, 0.30), 'nonskid': (0.096, 0.096)}

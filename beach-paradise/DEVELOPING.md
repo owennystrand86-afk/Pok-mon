@@ -168,7 +168,7 @@ build/index.html ── boot: loadAssets() (src/15-assets.js) ──► assetMod
 | piece | what it is |
 |---|---|
 | `models/lib/bpkit.py` | the toolkit (`kit`): scene, materials, primitives, modelling, colour and wear, UVs, ambient occlusion, parts and anchors, levels of detail, export, previews |
-| `models/lib/bptex.py` | four small tileable grey DETAIL textures made with numpy: `wood`, `brushed`, `weave`, `grunge` |
+| `models/lib/bptex.py` | small tileable grey DETAIL textures made with numpy: `wood`, `brushed`, `weave`, `grunge`, `nonskid` |
 | `models/out/<name>.bpk` | one exported asset: quantised meshes, material definitions, nodes, anchors, embedded images |
 | `tools/pack_assets.py` | bundles all `.bpk` into the page; `tools/build.sh` calls it and prints a size table |
 | `src/15-assets.js` | the loader and the asset shader: `loadAssets`, `assetModel`, `assetPose`, `assetAnchor`, ... |
@@ -508,7 +508,7 @@ and the definition that travels to the game.
 |---|---|
 | `color` | base colour (sRGB as written; `kit.linear` for linear). The `Col` layer multiplies it. |
 | `rough`, `metal` | 0..1; the starting values of the per-corner roughness and metalness |
-| `detail`, `detail_strength`, `detail_scale` | a detail texture: `'wood'` (0.5 x 0.125 m per repeat, grain along U), `'brushed'` (0.2 x 0.05 m), `'weave'` (48 mm), `'grunge'` (0.3 m); strength 0..1; scale enlarges the pattern. Needs UVs in metres: the export stops with a clear message if they are missing. |
+| `detail`, `detail_strength`, `detail_scale` | a detail texture: `'wood'` (0.5 x 0.125 m per repeat, grain along U), `'brushed'` (0.2 x 0.05 m), `'weave'` (48 mm), `'grunge'` (0.3 m), `'nonskid'` (96 mm: the raised diamond pattern moulded into boat decks); strength 0..1; scale enlarges the pattern. Needs UVs in metres: the export stops with a clear message if they are missing. |
 | `blend` | `'opaque'`, `'cutout'` (holes where alpha < `alpha_test`: leaves, nets), `'blend'` (see-through: glass), `'add'` (light added to the picture: flames, glows), `'shadow'` (what `ground_shadow` uses) |
 | `alpha` | opacity for `blend`; the alpha of the `Col` layer and of a picture multiply it |
 | `emissive`, `emissive_strength` | emitted light (sRGB colour x strength). Above about 1 it burns out to white and blooms on medium and higher. |

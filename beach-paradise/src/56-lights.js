@@ -59,18 +59,19 @@ function buildLights() {
   const b = BOATS.motor;
   if (b && b.mesh.userData.inner) {
     const inner = b.mesh.userData.inner;
-    const pivot = new THREE.Group(); pivot.position.set(0, 2.42, 1.2); pivot.userData.noGhost = true; inner.add(pivot); LIGHTS.pivot = pivot;
+    const pivot = new THREE.Group(); pivot.position.copy(BOAT_AT.lantern); pivot.userData.noGhost = true; inner.add(pivot); LIGHTS.pivot = pivot;
     const hook = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 6, 12), new THREE.MeshStandardMaterial({ color: 0xcccccc, metalness: 0.9, roughness: 0.3 })); pivot.add(hook);
     const bl = lanternModel(); bl.position.y = -0.31; bl.visible = false; pivot.add(bl); LIGHTS.boatLantern = bl;
     hook.visible = true;
-    // two headlights on the bow flanks, aimed a little down and out
+    // two headlights on the bow flanks, aimed a little down and out (the model has the chrome pods: here the
+    // lens that lights up, the lamp and its beam; without the model a plain pod too)
     const chrome = new THREE.MeshStandardMaterial({ color: 0xdfe3e6, metalness: 0.95, roughness: 0.18 });
     for (const s of [-1, 1]) {
-      const z = -2.3, x = s * (hullHalfJS(z) - 0.02), y = 1.12;
-      const house = new THREE.Group(); house.position.set(x, y, z); house.rotation.y = s * 0.08; house.userData.noGhost = true; inner.add(house);
-      const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 20).rotateX(Math.PI / 2), chrome); house.add(shell);
+      const at = BOAT_AT.heads[s < 0 ? 0 : 1];
+      const house = new THREE.Group(); house.position.copy(at); house.rotation.y = s * 0.08; house.userData.noGhost = true; inner.add(house);
+      if (!BOAT_AT.model) { const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.12, 20).rotateX(Math.PI / 2).translate(0, 0, 0.06), chrome); house.add(shell); }
       const lensMat = new THREE.MeshBasicMaterial({ color: 0x334044 });
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.055, 20), lensMat); lens.position.z = -0.061; lens.rotation.y = Math.PI; house.add(lens);
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(BOAT_AT.model ? 0.037 : 0.055, 20), lensMat); lens.position.z = -0.002; lens.rotation.y = Math.PI - (BOAT_AT.model ? s * 0.08 : 0); house.add(lens);
       const sp = new THREE.SpotLight(0xfff4e0, 0, 110, 0.36, 0.55, 2);
       sp.position.set(0, 0, -0.08); house.add(sp);
       const tgt = new THREE.Object3D(); tgt.position.set(s * 2.0, -1.6, -30); house.add(tgt); sp.target = tgt;

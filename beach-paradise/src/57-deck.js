@@ -4,13 +4,19 @@
 // helm, walk round the console and get carried along as it rolls and drifts. The gunwales and the
 // console are walls; hop over the side to go swimming. Coordinates below are the hull's own.
 const DECK = { boat: null, m: new THREE.Matrix4(), inv: new THREE.Matrix4(), d: new THREE.Matrix4(), v: new THREE.Vector3(), w: new THREE.Vector3(), f: new THREE.Vector3() };
-const DECK_BOXES = [
+// raised things on deck you walk round or climb onto: half width, from z0 to z1, height above the sole
+// (the Blender model's meta replaces these with its own: deckSetup)
+let DECK_BOXES = [
   { hx: 0.45, z0: -0.88, z1: -0.12, h: 1.3 },   // the console
   { hx: 0.42, z0: 0.6, z1: 1.04, h: 1.05 },     // the leaning post
   { hx: 0.86, z0: 2.04, z1: 2.62, h: 0.42 },    // the stern bench
   { hx: 0.39, z0: -1.47, z1: -1.03, h: 0.51 },  // the cooler seat
 ];
-const DECK_FORE = HULL.zb + (HULL.zs - HULL.zb) * 0.12, DECK_AFT = HULL.zs - 0.22;
+let DECK_FORE = HULL.zb + (HULL.zs - HULL.zb) * 0.12, DECK_AFT = HULL.zs - 0.22;
+function deckSetup(meta) {
+  if (Array.isArray(meta.deck_boxes) && meta.deck_boxes.length) DECK_BOXES = meta.deck_boxes.map(b => ({ hx: b.hx, z0: b.z0, z1: b.z1, h: b.h }));
+  if (meta.hull && isFinite(meta.hull.fore)) DECK_FORE = meta.hull.fore + 0.02;
+}
 function deckBoat(x, z) {
   const b = BOATS.motor;
   if (!b || !b.mesh || !b.mesh.userData.inner || b.sunk) return null;
@@ -91,7 +97,7 @@ function deckTrack() {
 // stand up from the helm: you're on your feet just behind the console
 function standOnDeck(b) {
   const inner = b.mesh.userData.inner; inner.updateMatrixWorld();
-  const p = DECK.w.set(0.18, DECK_Y + 0.02, 0.32).applyMatrix4(inner.matrixWorld);
+  const p = DECK.w.copy(BOAT_AT.stand).applyMatrix4(inner.matrixWorld);
   P.pos.set(p.x, p.y + EYE, p.z); P.mode = 'walk'; P.onGround = true; P.vel.set(0, 0, 0);
   DECK.boat = b; DECK.m.copy(inner.matrixWorld);
 }

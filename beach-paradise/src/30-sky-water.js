@@ -446,7 +446,7 @@ function buildOcean() {
       ${HULL_GLSL}
       void main(){
         // no sea inside the boat or the cabin, however high the waves get
-        if (uBoatOn > 0.5) { vec3 bl = (uBoatInv * vec4(vWPos, 1.0)).xyz; if (bl.y > -0.08 && bl.y < 1.45 && abs(bl.x) < hullHalf(bl.z) - 0.05) discard; }
+        if (uBoatOn > 0.5) { vec3 bl = (uBoatInv * vec4(vWPos, 1.0)).xyz; if (bl.y > -0.08 && bl.y < hullSheer(bl.z) - 0.02 && abs(bl.x) < hullHalf(bl.z) - 0.05) discard; }
         { vec3 cl = (uCabinInv * vec4(vWPos, 1.0)).xyz; if (abs(cl.x) < 5.05 && cl.z > -6.05 && cl.z < 3.55 && cl.y > -0.25 && cl.y < 4.6) discard; }
         if (uSubOn > 0.5) { vec3 sl = (uSubInv * vec4(vWPos, 1.0)).xyz; if (abs(sl.z) < 16.5 && length(sl.xy) < 3.0) discard; }
         // up the river the river's own surface is the water: the sea fades out beneath it where the two
