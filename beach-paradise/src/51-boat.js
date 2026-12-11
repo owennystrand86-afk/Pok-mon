@@ -201,7 +201,9 @@ function boatSwamp(b, dt, t) {
   let ship = 0;
   // the bow driving down into a rising wave face rams deeper than where it stands (the bow wave climbs it)
   const ram = Math.max(0, (b.bowWv || 0) - (b.vy - SHEER_PTS[0][2] * b.pv)) * 0.1 * smoothstep(4, 12, sp);
-  if (b.airT <= 0) SHEER_PTS.forEach(([lx, ly, lz, k], i) => {
+  // only the sea comes aboard: the river's steps and the falls' lip are not waves
+  const atSea = !b.climb && !(STREAM.near && STREAM.near.get(vIndex(b.x, b.z))) && !(Math.hypot(b.x - POOL.x, b.z - POOL.z) < POOL.r + 6);
+  if (b.airT <= 0 && atSea) SHEER_PTS.forEach(([lx, ly, lz, k], i) => {
     const y = b.y + ly - lz * b.pitch + lx * b.roll, sub = boatWaterLevel(b.x + lx * c + lz * s, b.z - lx * s + lz * c, t) - y + (i === 0 ? ram : i < 3 ? ram * 0.5 : 0);
     if (sub > 0.03) ship += Math.min(sub - 0.03, 0.8) * k;
   });
