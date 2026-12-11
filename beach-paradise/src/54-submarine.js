@@ -1,9 +1,16 @@
 // ───────────────────── 16d. The submarine ─────────────────────
-// A 36-metre black submarine lies at the end of a floating walkway off the dock. Climb onto its deck,
-// up the sail and down through the hatch into the control room: a camera screen showing the view from
-// the bow, a sonar screen, a radar screen of everything around you, and a big brass pressure gauge.
-// V switches between the control room, the bow camera and a view from outside. X sonar, R radar,
-// L lights. The hull is rated to 1200 m and gives way past 1450; the Abyss, south-west, goes deeper.
+// MERIDIAN (DSV-07), a 36-metre private research submarine, lies at the end of a floating walkway off the dock: white
+// topsides, red anti-fouling, a sail with a hatch, a ducted propeller, dive planes and a rudder that follow the controls.
+// Climb onto her deck, up the sail and down the ladder into the control room: a camera screen showing the view from the
+// bow, a sonar screen, a radar screen of everything around you, a depth readout and banks of dials (depth, pressure,
+// battery, oxygen, trim, compass) whose needles follow the boat. V switches between the control room, the bow camera and a
+// view from outside. X sonar, R radar, L lights. The hull is rated to 1200 m and gives way past 1450; the Abyss,
+// south-west, goes deeper. Opening the hatch deeper than 40 m kills you.
+// Models: models/submarine.py ('submarine': anchors hatch, trunk, bow_camera, light_l/r, mast_light, vent_0..7; parts
+// hatch, sail_planes, stern_planes, rudder, prop) and models/sub_interior.py ('sub_interior', drawn only while you are
+// inside: anchors pilot_eye, seat, ladder; meta floor, walk, obstacles, seat, ladder, lamps; parts needle_*, compass,
+// joystick, throttle; materials scr_cam/scr_sonar/scr_radar/scr_depth take the live screens). Without the asset pack the
+// old code-built boat and room stand in (subStandIn, subInterior).
 const SUB = {
   mesh: null, home: null, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0, speed: 0, vy: 0, hull: 1, lights: true, sonar: false, radar: true,
   creakT: 0, beepT: 0, pingT: 0, state: 'moored', parts: {}, view: 'inside', board: null, L: 36, R: 3.1,
