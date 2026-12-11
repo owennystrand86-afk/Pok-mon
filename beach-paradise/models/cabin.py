@@ -1049,7 +1049,7 @@ if '--stats' in sys.argv:
     sys.exit(0)
 _ex = set(o.name for o in kit.export_objects())
 dirt_on = [o for o in logs + ALL['timber'] + ALL['deck'] + [stone_obj] + ALL['boards'] if o.name in _ex]
-baked, dirt_on = join_for_bake(kit, [o for o in kit.export_objects()], dirt_on)
+baked, dirt_on, leafy = join_for_bake(kit, [o for o in kit.export_objects()], dirt_on, [o for o in ALL['flowers'] if o.name in _ex])
 kit.log('joined into %d objects for the bake' % len(baked))
 if '--noao' in sys.argv:
     pass
@@ -1058,6 +1058,7 @@ elif FASTAO:
 else:
     kit.bake_ao(baked, distance=0.7, samples=16, refine=0.0, spacing=0.07)
 if '--noao' not in sys.argv:
+    soften_ao(kit, leafy)
     kit.dirt(dirt_on, amount=0.45)
 
 meta = dict(kind='building',

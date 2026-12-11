@@ -74,21 +74,35 @@ def ex(p):
     return (-x, z, y)
 
 
-def join_for_bake(kit, objs, dirty=()):
+def join_for_bake(kit, objs, dirty=(), soft=None):
     """Join the model's many small objects into a few (one per moving part, detail level and whether they get
     dirt), so the occlusion bake runs a handful of Cycles sessions instead of one per object (it bakes every
     object on its own, re-reading the whole scene each time). Returns (joined objects, those that get dirt)."""
-    dirty = set(o.name for o in dirty)
+    dirty = set(o.name for o in dirty); want_soft = soft is not None; soft = set(o.name for o in (soft or ()))
     groups = {}
     for o in objs:
         if o.type != 'MESH' or not len(o.data.polygons):
             continue
-        key = (o.parent.name if o.parent else '', int(o.get('bpk_lod_max', -1)), o.name in dirty)
+        key = (o.parent.name if o.parent else '', int(o.get('bpk_lod_max', -1)), o.name in dirty, o.name in soft)
         groups.setdefault(key, []).append(o)
-    out, dirt = [], []
-    for i, ((par, lod, d), L) in enumerate(sorted(groups.items(), key=lambda kv: str(kv[0]))):
+    out, dirt, softs = [], [], []
+    for i, ((par, lod, d, sf), L) in enumerate(sorted(groups.items(), key=lambda kv: str(kv[0]))):
         j = kit.join(L, 'j%02d_%s' % (i, par or 'static')) if len(L) > 1 else L[0]
         out.append(j)
         if d:
             dirt.append(j)
-    return out, dirt
+        if sf:
+            softs.append(j)
+    return (out, dirt, softs) if want_soft else (out, dirt)
+
+
+def soften_ao(kit, objs, k=0.35):
+    """keep only k of the baked occlusion (leafy clumps shade themselves black otherwise)"""
+    import numpy as np
+    for o in objs:
+        me = o.data; a = kit._get_layer(me, 'bpk_ao')
+        if a is None:
+            continue
+        a = np.array(a, dtype=np.float32).reshape(-1, 4)
+        a[:, :3] = 1 - (1 - a[:, :3]) * k
+        kit._set_layer(me, 'bpk_ao', a)

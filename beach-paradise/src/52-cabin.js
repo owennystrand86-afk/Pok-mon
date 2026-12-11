@@ -113,7 +113,7 @@ const CABIN_SHADE = /* glsl */`
 if (cabinInside(vWPos) > 0.5) {
   float sv = cabinSunVis(vWPos);
   reflectedLight.directDiffuse *= sv; reflectedLight.directSpecular *= sv;
-  reflectedLight.indirectDiffuse *= 0.5; reflectedLight.indirectSpecular *= 0.4;
+  reflectedLight.indirectDiffuse *= 0.72; reflectedLight.indirectSpecular *= 0.45;
 }
 `;
 const cabinShader = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', CABIN_SHADE); };

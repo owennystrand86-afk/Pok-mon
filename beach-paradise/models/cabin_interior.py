@@ -915,7 +915,7 @@ if '--noao' not in sys.argv:
     kit.dirt(dirty, amount=0.4)
 
 meta = dict(kind='interior', boxes=BOXES, lamps=['lamp_table', 'lamp_floor', 'lamp_bed'], stove=[SX0, SX1, SZ0, SZ1, SH], kettle=[KX, SH, KZ])
-stats = kit.export_bpk('cabin_interior', lods=[(0.4, 9), (0.15, 22)], meta=meta, ao=False, pos_step=0.0003)
+stats = kit.export_bpk('cabin_interior', lods=[(0.4, 9), (0.15, 22)], meta=meta, ao=False, pos_step=0.0002)
 
 if '--no-preview' not in sys.argv:
     views = (('in_kitchen', 20, 35), ('in_living', 250, 40), ('in_bed', 150, 45))
