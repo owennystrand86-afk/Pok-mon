@@ -45,7 +45,7 @@ R = lambda a, b: float(rng.uniform(a, b))
 # ───────────────────────── materials ─────────────────────────
 M_LOG = kit.material('log', '#a7835a', rough=0.78, detail='wood', detail_strength=0.85, detail_scale=1.4)
 M_LOGEND = kit.material('log_end', '#b99a6e', rough=0.85, detail='grunge', detail_strength=0.6)
-M_CHINK = kit.material('chinking', '#cbc3b0', rough=0.95, detail='grunge', detail_strength=0.6)
+M_CHINK = kit.material('chinking', '#b9b09c', rough=0.95, detail='grunge', detail_strength=0.6)
 M_STONE = kit.material('fieldstone', '#8e887e', rough=0.9, detail='grunge', detail_strength=0.8, detail_scale=0.7)
 M_MORTAR = kit.material('mortar', '#9d978b', rough=0.97, detail='grunge', detail_strength=0.7)
 M_FLAG = kit.material('flagstone', '#7c776f', rough=0.8, detail='grunge', detail_strength=0.6)
@@ -1047,15 +1047,18 @@ if QUICK or '--stats' in sys.argv:
     kit.log('  by group: ' + ', '.join('%s %d' % (k, n) for n, k in _tc[:24]) + ', stones %d' % kit.tri_count([stone_obj]))
 if '--stats' in sys.argv:
     sys.exit(0)
+_ex = set(o.name for o in kit.export_objects())
+dirt_on = [o for o in logs + ALL['timber'] + ALL['deck'] + [stone_obj] + ALL['boards'] if o.name in _ex]
+baked, dirt_on = join_for_bake(kit, [o for o in kit.export_objects()], dirt_on)
+kit.log('joined into %d objects for the bake' % len(baked))
 if '--noao' in sys.argv:
     pass
 elif FASTAO:
-    kit.bake_ao(distance=0.6, samples=4, refine=0.0, spacing=0.15)
+    kit.bake_ao(baked, distance=0.6, samples=6, refine=0.0, spacing=0.12)
 else:
-    kit.bake_ao(distance=0.7, samples=24, refine=0.05, spacing=0.03)
-dirt_on = logs + ALL['timber'] + ALL['deck'] + [stone_obj] + ALL['boards']
+    kit.bake_ao(baked, distance=0.7, samples=16, refine=0.0, spacing=0.07)
 if '--noao' not in sys.argv:
-    kit.dirt([o for o in dirt_on if o.name in [x.name for x in kit.export_objects()]], amount=0.45)
+    kit.dirt(dirt_on, amount=0.45)
 
 meta = dict(kind='building',
             cw=CW, cd=CD, cwall=CWALL, porch=CPORCH, slope=SLOPE, seat_y=SEAT_Y, rv=round(RV, 4), porch_slope=PORCH_SLOPE,
@@ -1077,5 +1080,5 @@ if '--no-preview' not in sys.argv:
         kit.preview('cabin', views=(('front3q', 205, 16), ('back3q', 30, 20)), size=(640, 420), samples=10, ground=-1.0)
     else:
         kit.preview('cabin', views=(('front3q', 205, 16), ('back3q', 30, 20), ('left', 270, 8), ('right', 90, 8), 'top'), extra=('ao', 'wire'), size=(800, 520), samples=16, ground=-1.0,
-                    closeups={'corner': (ex((-5.0, 1.0, -3.5)), 1.4, 225, 10), 'door': (ex((0.0, 1.2, -3.8)), 1.5, 180, 5), 'chimney': (ex((-5.7, 2.0, 0.0)), 2.6, 270, 10),
-                              'porch': (ex((-3.0, 1.0, -5.0)), 2.5, 200, 12), 'stairs': (ex((0.0, -0.4, -7.0)), 1.8, 170, 15)})
+                    closeups={'corner': (ex((-5.0, 1.0, -3.5)), 1.4, 40, 10), 'door': (ex((0.0, 1.2, -3.8)), 1.5, 0, 5), 'chimney': (ex((-5.7, 2.0, 0.0)), 2.6, 90, 10),
+                              'porch': (ex((-3.0, 1.0, -5.0)), 2.5, 340, 12), 'stairs': (ex((0.0, -0.4, -7.0)), 1.8, 15, 15)})

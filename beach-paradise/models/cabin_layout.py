@@ -72,3 +72,23 @@ def ex(p):
     """a game-frame point (x, y, z) as a Blender point in the exporter frame"""
     x, y, z = p
     return (-x, z, y)
+
+
+def join_for_bake(kit, objs, dirty=()):
+    """Join the model's many small objects into a few (one per moving part, detail level and whether they get
+    dirt), so the occlusion bake runs a handful of Cycles sessions instead of one per object (it bakes every
+    object on its own, re-reading the whole scene each time). Returns (joined objects, those that get dirt)."""
+    dirty = set(o.name for o in dirty)
+    groups = {}
+    for o in objs:
+        if o.type != 'MESH' or not len(o.data.polygons):
+            continue
+        key = (o.parent.name if o.parent else '', int(o.get('bpk_lod_max', -1)), o.name in dirty)
+        groups.setdefault(key, []).append(o)
+    out, dirt = [], []
+    for i, ((par, lod, d), L) in enumerate(sorted(groups.items(), key=lambda kv: str(kv[0]))):
+        j = kit.join(L, 'j%02d_%s' % (i, par or 'static')) if len(L) > 1 else L[0]
+        out.append(j)
+        if d:
+            dirt.append(j)
+    return out, dirt

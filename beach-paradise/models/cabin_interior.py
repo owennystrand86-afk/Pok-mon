@@ -901,16 +901,18 @@ kit.log('cabin interior: %d triangles in %d objects' % (kit.tri_count(), len(kit
 _ex = set(o.name for o in kit.export_objects())
 _tc = sorted(((kit.tri_count([o for o in v if o.name in _ex]), k) for k, v in ALL.items() if v), reverse=True)
 kit.log('  by group: ' + ', '.join('%s %d' % (k, n) for n, k in _tc[:24]))
+_ex = set(o.name for o in kit.export_objects())
+baked, dirty = join_for_bake(kit, kit.export_objects(), [o for o in woods + ALL['paint'] if o.name in _ex])
 if '--noao' in sys.argv:
     pass
 elif FASTAO:
-    kit.bake_ao(every + room, distance=0.45, samples=4, refine=0.0, spacing=0.08)
+    kit.bake_ao(baked + room, distance=0.45, samples=8, refine=0.0, spacing=0.05)
 else:
-    kit.bake_ao(every + room, distance=0.5, samples=24, refine=0.1, spacing=0.015)
+    kit.bake_ao(baked + room, distance=0.5, samples=16, refine=0.05, spacing=0.035)
 for o in room:
     kit.delete(o)
 if '--noao' not in sys.argv:
-    kit.dirt(woods + ALL['paint'], amount=0.4)
+    kit.dirt(dirty, amount=0.4)
 
 meta = dict(kind='interior', boxes=BOXES, lamps=['lamp_table', 'lamp_floor', 'lamp_bed'], stove=[SX0, SX1, SZ0, SZ1, SH], kettle=[KX, SH, KZ])
 stats = kit.export_bpk('cabin_interior', lods=[(0.4, 9), (0.15, 22)], meta=meta, ao=False, pos_step=0.0003)
