@@ -290,6 +290,19 @@ const AUDIO = (() => {
       set(E.p1.frequency, f, 0.15); set(E.p2.frequency, f * 0.5, 0.15); set(E.plfo.frequency, f * 0.5, 0.15); set(E.pf.frequency, 300 + thr * 900, 0.2);
       set(E.pg.gain, on ? 0.05 + thr * 0.08 : 0, 0.3); set(E.pw.g.gain, on ? Math.min(0.25, speed * 0.004) : 0, 0.3);
     },
+    // the biplane: wood and doped fabric smashing (a wing, the propeller), and the tyres thumping down on landing
+    planeHit(k = 1) {
+      if (!ready) return;
+      burst(amb, NB.brown, { dur: 0.5, gain: 0.45 * k, filters: [biq('lowpass', 380)], attack: 0.003 });
+      for (let i = 0; i < 9; i++) burst(amb, NB.white, { t: rand(0, 0.35), dur: rand(0.03, 0.09), gain: rand(0.08, 0.18) * k, filters: [biq('bandpass', rand(900, 3200), 2.2)], attack: 0.001 });
+      burst(amb, NB.pink, { t: 0.05, dur: 0.6, gain: 0.12 * k, filters: [biq('bandpass', 2200, 0.9)], attack: 0.03 });
+    },
+    planeBump(k = 0.5) {
+      if (!ready) return;
+      burst(amb, NB.brown, { dur: 0.22 + 0.2 * k, gain: 0.25 + 0.45 * k, filters: [biq('lowpass', 160 + 120 * k)], attack: 0.004 });
+      if (k > 0.25) tone(amb, { type: 'triangle', f0: 95, f1: 55, dur: 0.25, gain: 0.05 * k, attack: 0.004 });
+      burst(amb, NB.white, { dur: 0.12, gain: 0.03 * k, filters: [biq('bandpass', 1400, 1.5)], attack: 0.004 });
+    },
     explode(dist = 0) {
       if (!ready) return;
       const k = clamp(1 - dist / 600, 0.15, 1);

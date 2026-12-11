@@ -33,7 +33,7 @@ function myPresence() {
   const pr = { v: 1, x: q2(P.pos.x), y: q2(P.pos.y), z: q2(P.pos.z), yw: q2(P.yaw), m: P.mode, t: TOOL.cur };
   if (P.mode === 'boat' && P.boat) { const b = P.boat.mesh; pr.vh = { k: 'boat', x: q2(b.position.x), y: q2(b.position.y), z: q2(b.position.z), r: [q2(b.rotation.x), q2(b.rotation.y), q2(b.rotation.z)], hl: LIGHTS.head.on ? 1 : 0 }; }
   if (TOOL.cur === 'lantern') pr.ln = LIGHTS.lantern.on && LIGHTS.lantern.where === 'hand' ? 1 : 0;
-  if (P.mode === 'plane') { const e = new THREE.Euler().setFromQuaternion(PLANE.q, 'YXZ'); pr.vh = { k: 'plane', x: q2(PLANE.x), y: q2(PLANE.y), z: q2(PLANE.z), r: [q2(e.x), q2(e.y), q2(e.z)] }; }
+  if (P.mode === 'plane') { const e = new THREE.Euler().setFromQuaternion(PLANE.q, 'YXZ'); pr.vh = { k: 'plane', x: q2(PLANE.x), y: q2(PLANE.y), z: q2(PLANE.z), r: [q2(e.x), q2(e.y), q2(e.z)], wb: PLANE.wing.l + 2 * PLANE.wing.r }; }
   if (P.mode === 'sub') pr.vh = { k: 'sub', x: q2(SUB.x), y: q2(SUB.y), z: q2(SUB.z), r: [q2(SUB.pitch), q2(SUB.yaw), q2(SUB.roll)] };
   if (TUB.changed) pr.tub = { p: TUB.power ? 1 : 0, b: TUB.bubbles ? 1 : 0, j: TUB.jets, h: TUB.heat, l: TUB.lights ? 1 : 0, tf: TUB.tubFlow, pf: TUB.poolFlow, t: TUB.changed };
   if (TSU.on && TSU.front < TSU.end) pr.ts = { f: Math.round(TSU.front), A: TSU.A, s: Math.round(TSU.shore), e: Math.round(TSU.end), dx: q2(U.uTsuDir.value.x), dz: q2(U.uTsuDir.value.y), sp: q2(settings.tsunamiSpeed || 1), at: Date.now() };
@@ -82,7 +82,8 @@ function nameTag(text, color) {
   return sp;
 }
 function vehicleGhost(kind) {
-  const src = kind === 'boat' ? BOATS.motor && BOATS.motor.mesh : kind === 'plane' ? PLANE.mesh : SUB.mesh;
+  if (kind === 'plane') { if (!PLANE.mesh) return null; const gp = planeGhostModel(); scene.add(gp); return gp; }   // a fresh model: its parts and broken wings follow theirs
+  const src = kind === 'boat' ? BOATS.motor && BOATS.motor.mesh : SUB.mesh;
   if (!src) return null;
   const g = kind === 'boat' ? buildMotorboat(true) : src.clone(true); g.visible = true;
   // not your own lights and lantern: theirs are shown separately
@@ -111,6 +112,7 @@ function upsertPeer(p) {
     if (a.vehKind !== vh.k) { if (a.veh) scene.remove(a.veh); a.veh = vehicleGhost(vh.k); a.vehKind = vh.k; }
     a.vt = { x: +vh.x, y: +vh.y, z: +vh.z, r: Array.isArray(vh.r) ? vh.r.map(Number) : [0, 0, 0] };
     if (vh.k === 'boat' && a.veh) ghostHeadlights(a.veh, vh.hl === 1);
+    if (vh.k === 'plane' && a.veh) { const wb = vh.wb | 0; plShowWings(a.veh, wb & 1, wb & 2); }
   }
   // someone else changed the hot tub's settings
   const tb = pr.tub;
