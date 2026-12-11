@@ -312,7 +312,7 @@ function buildTools() {
   // the bucket is a Blender model too (models/bucket.py): a galvanised pail, origin on its axis at mid height, the
   // pouring side -Z; its bail (part 'handle') turns about x. The water in it stays a surface made here, to fill and slosh
   const bucket = assetModel('bucket', { lod: 0, cast: false, receive: false }) || new THREE.Group();
-  bucket.traverse(c => { if (c.isMesh && c.material && c.material.name === 'shadow') c.visible = false; });   // no ground under it in the hand
+  bucket.traverse(c => { if (c.isMesh && (c.name.endsWith(':shadow') || (c.material && c.material.name === 'shadow'))) c.visible = false; });   // no ground under it in the hand
   TOOL.bucketDims = (assetMeta('bucket') || {}).meta?.water || { r0: 0.103, z0: -0.1155, r1: 0.133, z1: 0.118 };
   const water = new THREE.Mesh(new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.1, 0.42, 0.48, THREE.SRGBColorSpace), roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.88 }));
   water.visible = false; bucket.add(water); TOOL.bucketWater = water;

@@ -43,7 +43,7 @@ def bead(z):
 def profile():
     """One closed section of the pail, from the middle of the floor underneath, out over the chime, up the
     outside, over the rolled rim, down the inside and back across the floor."""
-    P = [(0.0, Z_FLOOR - WALL - 0.001), (RB * 0.5, Z_FLOOR - WALL - 0.0006), (RB - 0.010, Z_FLOOR - WALL), (RB - 0.0045, Z_FLOOR - 0.0035),
+    P = [(0.0, Z_FLOOR - WALL), (0.050, Z_FLOOR - WALL), (0.053, Z_FLOOR - WALL + 0.0016), (0.058, Z_FLOOR - WALL + 0.0016), (0.061, Z_FLOOR - WALL), (RB - 0.010, Z_FLOOR - WALL), (RB - 0.0045, Z_FLOOR - 0.0035),
          (RB - 0.0030, ZB + 0.0012), (RB - 0.0012, ZB), (RB + 0.0020, ZB + 0.0006), (RB + 0.0034, ZB + 0.0040),
          (RB + 0.0030, ZB + 0.0085), (RB + 0.0008, ZB + 0.0110)]
     zs = np.concatenate([np.linspace(ZB + 0.014, ZT - 0.002, 16)])
@@ -57,7 +57,7 @@ def profile():
     P.append((RT - WALL, ZT - 0.002))
     for z in zs[::-1]:
         P.append((r_out(z) + bead(z) - WALL, z))
-    P += [(RB - WALL + 0.0002, ZB + 0.013), (RB - 0.003, Z_FLOOR + 0.0015), (RB - 0.0085, Z_FLOOR), (RB * 0.5, Z_FLOOR + 0.0006), (0.0, Z_FLOOR + 0.001)]
+    P += [(RB - WALL + 0.0002, ZB + 0.013), (RB - 0.003, Z_FLOOR + 0.0015), (RB - 0.0085, Z_FLOOR), (0.061, Z_FLOOR), (0.058, Z_FLOOR + 0.0016), (0.053, Z_FLOOR + 0.0016), (0.050, Z_FLOOR), (0.0, Z_FLOOR)]   # a pressed ring in the floor
     return P
 
 
@@ -152,7 +152,7 @@ if __name__ == '__main__':
     kit.coat([grip], lambda P, N: np.clip(-N[:, 2] + 0.2, 0, 1) * np.clip(1 - np.abs(P[:, 0]) / 0.04, 0, 1) * 0.55, color='#6e5236', rough=0.5)   # darkened where fingers wrap
     kit.detail_only([o for o in rivets if 'peen' in o.name] + [solder], upto=0)
 
-    kit.bake_ao(distance=0.06, ground=ZB, refine=0.15)
+    kit.bake_ao(distance=0.06, refine=0.15)                 # no ground: it is mostly seen in the hand, tipped, bottom and all
     allp = kit.export_objects()
     kit.dirt([o for o in allp if o is not grip], amount=0.5, color='#5c4a34', rough=0.3)
     kit.ground_shadow(allp, z=ZB, reach=0.12)
