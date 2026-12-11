@@ -202,9 +202,11 @@ function updateWeatherFX(dt) {
     while (WXFX.dripAcc > 1) {
       WXFX.dripAcc -= 1;
       const r = rng(); let lx, lz, ly;
-      if (r < 0.45) { lx = rand(-5.4, 5.4); lz = -CPORCH - 0.3; ly = 2.1; }          // front of the porch roof
-      else if (r < 0.75) { lx = rand(-5.4, 5.4); lz = CD + 0.75; ly = 2.15; }         // back eave
-      else { lx = (rng() < 0.5 ? -1 : 1) * 5.45; lz = rand(-CPORCH, -CD); ly = 2.2; }  // porch sides
+      const E = CABIN.eaves;
+      if (r < 0.3) { lx = rand(-5.4, 5.4); lz = E.porch[0] - 0.1; ly = E.porch[1] - 0.06; }          // the porch gutter brimming over
+      else if (r < 0.45) { lx = rand(-5.4, 5.4); lz = E.back[0] + 0.1; ly = E.back[1] - 0.06; }      // and the back one
+      else if (r < 0.75) { lz = rand(-CD - 0.5, CD + 0.5); lx = (rng() < 0.5 ? -1 : 1) * E.gable; ly = CROOF + 0.3 - CSLOPE * Math.abs(lz); }  // off the gable ends
+      else { const p = E.spouts[rng() < 0.5 ? 0 : 1]; lx = p[0] + rand(-0.03, 0.03); ly = p[1]; lz = p[2] + rand(-0.03, 0.03); }  // out of the downpipes
       const w = cabinToWorld(lx, ly, lz);
       sprayDrop(w.x, w.y, w.z, 0, -rand(0.5, 1.5), 0, 1.5, rand(0.012, 0.022));
     }
