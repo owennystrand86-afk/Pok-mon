@@ -107,13 +107,14 @@ function subGeometry() {
   SUB.parts = { ...(SUB.parts || {}), beams, beamMat, interior };
   return g;
 }
-// the moving parts and lamps, whichever submarine was built
+// the moving parts and lamps, whichever submarine was built (game axes: bow -z, right +x, up +y). Diving (planeA < 0): the
+// sail planes' leading edges go down and the stern planes' up; turning left (rudderA > 0): the rudder's trailing edge to port
 function subPose(hatch) {
   const m = SUB.model;
   if (m) {
     assetPose(m, 'hatch', -hatch);
-    assetPose(m, 'sail_planes', SUB.planeA); assetPose(m, 'stern_planes', SUB.planeA);
-    assetPose(m, 'rudder', 0, SUB.rudderA, 0); assetPose(m, 'prop', 0, 0, SUB.propA);
+    assetPose(m, 'sail_planes', SUB.planeA); assetPose(m, 'stern_planes', -SUB.planeA);
+    assetPose(m, 'rudder', 0, -SUB.rudderA, 0); assetPose(m, 'prop', 0, 0, SUB.propA);
   } else if (SUB.parts.lidPivot) { SUB.parts.lidPivot.rotation.x = -hatch; SUB.parts.prop.rotation.z = SUB.propA; }
 }
 function subLamps(lights, mast) {
@@ -190,7 +191,7 @@ function subGauges(d, atm) {
     const m = S.model;
     assetPose(m, 'needle_depth', 0, -G.depth, 0); assetPose(m, 'needle_press', 0, -G.press, 0); assetPose(m, 'needle_batt', 0, -G.batt, 0);
     assetPose(m, 'needle_o2', 0, -G.o2, 0); assetPose(m, 'needle_trim', 0, -G.trim, 0); assetPose(m, 'compass', 0, G.hdg, 0);
-    assetPose(m, 'joystick', -SUB.stickF * 0.3, 0, SUB.stickS * 0.3); assetPose(m, 'throttle', clamp(SUB.speed / 11, -1, 1) * 0.45);
+    assetPose(m, 'joystick', -SUB.stickF * 0.3, 0, SUB.stickS * 0.3); assetPose(m, 'throttle', -clamp(SUB.speed / 11, -1, 1) * 0.45);
   } else if (S.needle) S.needle.rotation.z = -G.press;
 }
 function subAlarm(d, t) {
@@ -321,8 +322,9 @@ function buildSub() {
   SUB.home = { x: bp.x, z: bp.z, yaw: dyaw + Math.PI / 2 };
   SUB.mesh = subGeometry(); scene.add(SUB.mesh);
   resetSub();
-  // the walkway: floats from the end of the dock out to her side
-  { const a = local({ x: D.x, z: D.z }, dyaw, D.len, 0), b = local({ x: D.x, z: D.z }, dyaw, k + 4, side - SUB.R - 0.6), L = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, b.z - a.z);
+  // the walkway: floats from the end of the dock out to her side, ending just short of the hull abreast of the sail
+  // (her axis runs across the dock's direction, the bow towards the dock's line; the hull is 2.4 m wide each side at the waterline)
+  { const a = local({ x: D.x, z: D.z }, dyaw, D.len, 0), b = local({ x: D.x, z: D.z }, dyaw, k + 4 - 2.85, side - 4.8), L = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, b.z - a.z);
     const P = [];
     for (let t = 0; t < L; t += 0.7) P.push(bx(1.6, 0.1, 0.6, [0.5, 0.38, 0.26].map(v => v * rand(0.9, 1.06)), 0, 0, t));
     for (let t = 1; t < L; t += 3) for (const s of [-0.7, 0.7]) P.push(cy(0.22, 0.22, 1.5, 10, [0.85, 0.85, 0.82], s, -0.25, t, Math.PI / 2, 0, 0));
@@ -456,7 +458,7 @@ function updateSub(dt) {
   const yr = turn * 0.32; SUB.yaw += yr * dt;
   // the planes, the rudder and the pilot's stick follow the controls
   SUB.planeA = damp(SUB.planeA, up * 0.38, 3, dt); SUB.rudderA = damp(SUB.rudderA, turn * 0.45, 3, dt);
-  SUB.stickF = damp(SUB.stickF, fwd, 8, dt); SUB.stickS = damp(SUB.stickS, -turn, 8, dt);
+  SUB.stickF = damp(SUB.stickF, fwd, 8, dt); SUB.stickS = damp(SUB.stickS, turn, 8, dt);
   const fx = -Math.sin(SUB.yaw), fz = -Math.cos(SUB.yaw);
   let nx = SUB.x + fx * SUB.speed * dt, nz = SUB.z + fz * SUB.speed * dt, ny = SUB.y + SUB.vy * dt;
   // the sea floor and the shore: scrape and stop
@@ -486,10 +488,10 @@ function updateSub(dt) {
   // diving: the vents open and the air in the ballast tanks rushes out (spray at the surface, bubbles below)
   if (SUB.vy < -0.6 && d < 80 && SUBM.vents.length && FX.spawn) {
     if (d0 < 0.3 && !SUB.venting) { SUB.venting = true; if (AUDIO.vent) AUDIO.vent(1); }
-    const k = dt * 10 * Q.particles * Math.min(1, -SUB.vy / 3);
-    for (const v of SUBM.vents) if (rng() < k) {
+    const k = dt * 24 * Q.particles * Math.min(1, -SUB.vy / 3);
+    for (const v of SUBM.vents) for (let n = k; n > 0; n--) if (rng() < n) {
       const w = subToWorld(v, new THREE.Vector3()), sw = oceanHeight(w.x, w.z, t);
-      if (w.y > sw - 0.6) FX.spawn(w.x + rand(-0.2, 0.2), sw + 0.1, w.z + rand(-0.2, 0.2), rand(-0.4, 0.4), rand(1.5, 3.2), rand(-0.4, 0.4), rand(0.6, 1.3), rand(0.25, 0.6), 2, -0.6);
+      if (w.y > sw - 0.8) FX.spawn(w.x + rand(-0.3, 0.3), Math.max(sw, w.y) + 0.1, w.z + rand(-0.3, 0.3), rand(-0.6, 0.6), rand(2.5, 5.5), rand(-0.6, 0.6), rand(0.8, 1.6), rand(0.5, 1.2), 2, -1);
       else FX.bubbles(w.x, w.y + 0.1, w.z, 2);
     }
   } else if (SUB.vy > -0.2) SUB.venting = false;

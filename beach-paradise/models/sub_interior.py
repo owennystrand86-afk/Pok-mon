@@ -53,7 +53,7 @@ steel_dk = kit.lib('steel_dark', 'int_steel_dark', env=ENV)
 alu = kit.lib('aluminium', 'int_alu', rough=0.4, env=ENV)
 rubber = kit.lib('rubber', 'int_rubber', env=ENV)
 blackp = kit.lib('plastic_black', 'int_black', env=ENV)
-cushion = kit.material('seat_cushion', '#2a2d33', rough=0.8, detail='weave', detail_strength=0.7, env=ENV)
+cushion = kit.material('seat_cushion', '#454b55', rough=0.8, detail='weave', detail_strength=0.7, env=ENV)
 red = kit.paint('red_paint', '#b3261e', gloss=0.6, env=ENV)
 yellow = kit.paint('yellow_paint', '#d9a821', gloss=0.6, env=ENV)
 green = kit.paint('green_paint', '#2f7a46', gloss=0.6, env=ENV)
@@ -333,9 +333,10 @@ def uvbox(box):
 
 
 def plate(name, box, w, h, loc, n, mat=printm, hint=(0, 0, 1)):
-    """a flat picture w x h facing n, centred on loc; UVs from an atlas box (None: 0..1)"""
+    """a flat picture w x h facing n, centred on loc; UVs from an atlas box (None: 0..1 for a live screen, whose
+    canvas / render-target picture the game uploads bottom row first, so v runs the other way)"""
     rot = prot(n, hint)
-    (u0, u1), (v0, v1) = uvbox(box) if box is not None else ((0, 1), (0, 1))
+    (u0, u1), (v0, v1) = uvbox(box) if box is not None else ((0, 1), (1, 0))
     V = [(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)]
     o = kit.mesh_object(name, V, [(0, 1, 2, 3)], mat, uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
     o.rotation_euler = rot; o.location = loc
@@ -416,11 +417,16 @@ def screen(name, mat_key, w, h, loc, n):
 # a plane facing +Y (towards the pilot) is Euler(pi/2, 0, pi) ... compute: plate faces local +Z; turn +Z to +Y
 FACE_AFT = (-math.pi / 2, math.pi, 0)
 cam_rot = (FACE_AFT[0] + 0.12, FACE_AFT[1], FACE_AFT[2])
-screens = [screen('scr_cam', 'cam', 1.15, 0.65, (0, SCR_Y + 0.045 - 0.08, SLOPE_TOP[1] + 0.78), (0, math.cos(0.12), math.sin(0.12)))]
+def wall_y(z):
+    """y of the screen wall's face (it leans 0.12 rad forward) at height z"""
+    return SCR_Y - 0.04 + 0.04 * math.cos(0.12) - (z - (SLOPE_TOP[1] + 0.62)) * math.sin(0.12)
+
+
+screens = [screen('scr_cam', 'cam', 1.15, 0.65, (0, wall_y(SLOPE_TOP[1] + 0.78) + 0.03, SLOPE_TOP[1] + 0.78), (0, math.cos(0.12), math.sin(0.12)))]
 for side, key in ((1, 'sonar'), (-1, 'radar')):
     ang = side * 0.5
     screens.append(screen('scr_' + key, key, 0.56, 0.56, (side * 1.43, SCR_Y + 0.24 + 0.05, SLOPE_TOP[1] + 0.68), (-math.sin(ang) * math.cos(0.1), math.cos(ang) * math.cos(0.1), math.sin(0.1))))
-screens.append(screen('scr_depth', 'depth', 0.62, 0.155, (0, SCR_Y + 0.045, SLOPE_TOP[1] + 0.27), (0, math.cos(0.12), math.sin(0.12))))
+screens.append(screen('scr_depth', 'depth', 0.62, 0.155, (0, wall_y(SLOPE_TOP[1] + 0.27) + 0.03, SLOPE_TOP[1] + 0.27), (0, math.cos(0.12), math.sin(0.12))))
 
 # gauges on the slope: dial face (atlas), bezel ring, needle (a part)
 needles = {}
@@ -496,10 +502,37 @@ SEAT_Z = FLOOR + 0.5
 objs['metal'].append(kit.cylinder('seat_post', 0.06, 0.42, (0, SEAT_Y, FLOOR + 0.23), mat=steel_dk, verts=14))
 objs['metal'].append(kit.lathe('seat_foot', [(0, 0), (0.3, 0), (0.28, 0.025), (0.08, 0.06), (0, 0.06)], steps=24, mat=steel_dk, loc=(0, SEAT_Y, FLOOR)))
 objs['console'].append(kit.box('seat_frame', (0.52, 0.52, 0.05), (0, SEAT_Y, SEAT_Z - 0.03), mat=steel_dk, bevel=0.01))
-cush = kit.box('seat_pan', (0.5, 0.5, 0.1), (0, SEAT_Y - 0.02, SEAT_Z + 0.04), mat=cushion, bevel=0.035, segments=3)
-back = kit.box('seat_back', (0.48, 0.1, 0.62), (0, SEAT_Y + 0.27, SEAT_Z + 0.42), rot=(-0.18, 0, 0), mat=cushion, bevel=0.035, segments=3)
-head = kit.box('seat_head', (0.3, 0.09, 0.18), (0, SEAT_Y + 0.36, SEAT_Z + 0.86), rot=(-0.12, 0, 0), mat=cushion, bevel=0.03, segments=2)
-shell = kit.box('seat_shell', (0.5, 0.04, 0.6), (0, SEAT_Y + 0.33, SEAT_Z + 0.42), rot=(-0.18, 0, 0), mat=console, bevel=0.012)
+# a bucket seat: the cushions are sculpted sheets with raised side bolsters and a lumbar roll, stitched down the middle
+def _seat_sheet(name, w, d, bol, lift, t, n, base, thick):
+    """u across (port to starboard), v along t (pan: aft from the front edge; back: up from the pan); the sheet faces n
+    (u, t, n right-handed); the side bolsters rise towards n, a lumbar / thigh roll in the middle"""
+    def f(U, V):
+        e = np.abs(2 * U - 1)
+        rise = bol * np.clip((e - 0.55) / 0.45, 0, 1) ** 1.6 + lift * np.sin(np.pi * V) * (1 - e) + 0.012 * np.sin(np.pi * U)
+        a = V * d
+        return ((U - 0.5) * w, base[1] + a * t[1] + rise * n[1], base[2] + a * t[2] + rise * n[2])
+    return kit.surface(name, f, 18, 12, mat=cushion, thickness=thick)
+# the pan: from the front edge (towards the console, -Y) aft to the backrest; the back: from the pan up, leaning aft
+cush = _seat_sheet('seat_pan', 0.52, 0.5, 0.06, 0.0, (0, 1, 0), (0, 0, 1), (0, SEAT_Y - 0.27, SEAT_Z + 0.03), 0.07)
+LEAN = 0.2
+back = _seat_sheet('seat_back', 0.5, 0.64, 0.08, 0.025, (0, math.sin(LEAN), math.cos(LEAN)), (0, -math.cos(LEAN), math.sin(LEAN)), (0, SEAT_Y + 0.25, SEAT_Z + 0.08), 0.07)
+head = kit.box('seat_head', (0.28, 0.1, 0.17), (0, SEAT_Y + 0.43, SEAT_Z + 0.84), rot=(-0.12, 0, 0), mat=cushion, bevel=0.04, segments=3)
+shell = kit.box('seat_shell', (0.52, 0.035, 0.66), (0, SEAT_Y + 0.41, SEAT_Z + 0.37), rot=(-0.2, 0, 0), mat=console_lt, bevel=0.015, segments=2)
+for x in (-0.09, 0.09):
+    pts = []
+    for a in np.linspace(0.05, 0.6, 6):
+        V = a / 0.64; rise = 0.025 * math.sin(math.pi * V) * 0.64 + 0.012 * math.sin(math.pi * (0.5 + x / 0.5)) + 0.003
+        pts.append((x, SEAT_Y + 0.25 + a * math.sin(LEAN) - rise * math.cos(LEAN), SEAT_Z + 0.08 + a * math.cos(LEAN) + rise * math.sin(LEAN)))
+    objs['small'].append(kit.tube('seat_seam_%d' % (x > 0), pts, 0.004, mat=blackp, verts=4))
+# the harness: two shoulder straps and a lap belt with its buckle
+belt = kit.material('belt', '#1d2a3c', rough=0.75, detail='weave', detail_strength=0.6, env=ENV)
+def _on_back(x, a, r=0.045):
+    return (x, SEAT_Y + 0.25 + a * math.sin(LEAN) - r * math.cos(LEAN), SEAT_Z + 0.08 + a * math.cos(LEAN) + r * math.sin(LEAN))
+for sx in (-1, 1):
+    objs['small'].append(kit.tube('seat_strap_%d' % sx, [_on_back(sx * 0.1, 0.66, 0.02), _on_back(sx * 0.1, 0.35), _on_back(sx * 0.08, 0.05, 0.05),
+                                                       (sx * 0.05, SEAT_Y + 0.05, SEAT_Z + 0.07), (sx * 0.02, SEAT_Y - 0.06, SEAT_Z + 0.065)], 0.012, mat=belt, verts=4, smooth=2))
+    objs['small'].append(kit.tube('seat_lap_%d' % sx, [(sx * 0.28, SEAT_Y + 0.2, SEAT_Z + 0.06), (sx * 0.2, SEAT_Y + 0.1, SEAT_Z + 0.09), (sx * 0.1, SEAT_Y - 0.02, SEAT_Z + 0.07), (sx * 0.03, SEAT_Y - 0.06, SEAT_Z + 0.065)], 0.012, mat=belt, verts=4, smooth=2))
+objs['small'].append(kit.box('seat_buckle', (0.07, 0.05, 0.02), (0, SEAT_Y - 0.06, SEAT_Z + 0.07), mat=steel, bevel=0.006))
 objs['console'] += [cush, back, head, shell]
 ARM_Z = SEAT_Z + 0.24
 CTRL = {}
@@ -758,11 +791,14 @@ kit.coat([o for o in every if o.name.startswith(('clamp', 'tray_hanger', 'door_d
 kit.detail_only(objs['small'], upto=0)
 
 # ───────────────────────── shade ─────────────────────────
-if QUICK:
-    kit.bake_ao(distance=0.6, samples=8, refine=0.0, spacing=0.05)
+if '--noao' in sys.argv:
+    pass                                    # layout drafts: no occlusion (minutes saved)
+elif QUICK:
+    kit.bake_ao(distance=0.6, samples=8, refine=0.0, spacing=0.08)
 else:
-    kit.bake_ao(distance=0.6, samples=24, refine=0.05, spacing=0.03)
-kit.dirt(paints + [o for o in every if o.name.startswith(('deck_', 'rack_', 'desk_'))], amount=0.4, color='#6c675a')
+    kit.bake_ao(distance=0.6, samples=12, refine=0.0, spacing=0.06)
+if '--noao' not in sys.argv:
+    kit.dirt(paints + [o for o in every if o.name.startswith(('deck_', 'rack_', 'desk_'))], amount=0.4, color='#6c675a')
 
 # ───────────────────────── what the game reads (game axes in meta: x = -Blender X, y = Z, z = Y) ─────────────────────────
 kit.anchor('pilot_eye', EYE)
@@ -773,8 +809,51 @@ meta = dict(kind='sub_interior', floor=FLOOR, walk=dict(x0=-1.45, x1=1.45, z0=DE
             obstacles=[[0, SEAT_Y + 0.05, 0.42], [0, HATCH_Y + 0.15, 0.3]], seat=[0, SEAT_Y], ladder=[0, HATCH_Y + 0.5],
             lamps=[[-x, math.sqrt(FIN * FIN - x * x) - 0.25, y] for x, y in LAMPS], screens=dict(cam=[384, 216]))
 
-stats = kit.export_bpk('sub_interior', lods=[(0.45, 9)], meta=meta)
+stats = kit.export_bpk('sub_interior', lods=[(0.45, 9)], meta=meta, ao='--noao' not in sys.argv)
+
+
+
+def inside_views(views, size=(640, 360), samples=16):
+    """Cycles pictures from inside the room, lit only by its own lamps (kit.preview frames things from outside)."""
+    sc = bpy.context.scene
+    world = bpy.data.worlds.new('_inside'); world.use_nodes = True
+    bg = world.node_tree.nodes['Background']; bg.inputs[0].default_value = (0.02, 0.03, 0.04, 1); bg.inputs[1].default_value = 1.0
+    sc.world = world
+    for i, (x, y) in enumerate(LAMPS):
+        ld = bpy.data.lights.new('_lamp%d' % i, 'POINT'); ld.energy = 22; ld.color = (1.0, 0.93, 0.82); ld.shadow_soft_size = 0.12
+        ob = bpy.data.objects.new('_lamp%d' % i, ld); sc.collection.objects.link(ob)
+        ob.location = (x, y, math.sqrt(FIN * FIN - x * x) - 0.33)
+    cd = bpy.data.cameras.new('_in_cam'); cd.lens = 15; cd.sensor_width = 36; cd.clip_start = 0.02
+    cam = bpy.data.objects.new('_in_cam', cd); sc.collection.objects.link(cam); sc.camera = cam
+    r = sc.render; r.engine = 'CYCLES'; sc.cycles.device = 'CPU'
+    r.resolution_x, r.resolution_y = size; r.resolution_percentage = 100
+    sc.cycles.samples = samples; sc.cycles.use_denoising = True
+    try:
+        sc.cycles.denoiser = 'OPENIMAGEDENOISE'
+    except TypeError:
+        sc.cycles.use_denoising = False
+    for vt in ('AgX', 'Filmic', 'Standard'):
+        try:
+            sc.view_settings.view_transform = vt; break
+        except TypeError:
+            pass
+    sc.view_settings.exposure = 0.3
+    made = []
+    for tag, eye, yaw, pitch in views:
+        cam.location = eye; cam.rotation_euler = (math.radians(90 + pitch), 0, math.radians(yaw))
+        r.filepath = os.path.join(kit.PREVIEW_DIR, 'sub_interior_%s.png' % tag); made.append(r.filepath)
+        bpy.ops.render.render(write_still=True)
+    print('[sub_interior] inside views:', ' '.join(made))
+
 
 if '--no-preview' not in sys.argv:
-    kit.preview('sub_interior', views=(('inside', 180, 15),), size=(800, 450), samples=12, ground=None,
-                closeups={'console': ((0, -8.9, 0.2), 1.6, 180, 20), 'aft': ((0, -3.0, 0.4), 2.6, 0, 10), 'port': ((1.3, -5.0, 0.5), 1.8, -90, 5)})
+    # yaw: 180 looks forward (-Y), 0 aft (+Y), -90 to port (+X), 90 to starboard (-X); pitch up positive
+    inside_views([('seat', EYE, 180, -8), ('aft', (0.4, -8.0, 0.45), 0, -6), ('chair', (-0.7, -6.3, 0.3), 150, -20), ('port', (-0.9, -5.6, 0.35), -90, 0),
+                  ('stbd', (0.9, -4.0, 0.35), 90, 0), ('trunk', (0.05, -5.0, 0.3), 180, 80), ('console', (0.0, -7.6, 0.1), 180, -25)])
+
+if '--where' in sys.argv:                   # debugging: which objects have their middle inside a box (Blender axes)
+    x0, x1, y0, y1, z0, z1 = map(float, sys.argv[sys.argv.index('--where') + 1].split(','))
+    for o in kit.export_objects():
+        lo, hi = kit.bounds([o]); c = (lo + hi) / 2
+        if x0 < c[0] < x1 and y0 < c[1] < y1 and z0 < c[2] < z1:
+            print('WHERE %-28s centre %s size %s' % (o.name, np.round(c, 2), np.round(hi - lo, 2)))

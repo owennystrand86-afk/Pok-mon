@@ -793,8 +793,9 @@ gcol = srgb('#4e5a34') * (0.7 + 0.5 * nz(0.05, 2, 8))[..., None]
 img = img * (1 - gm[..., None] * 0.85) + gcol * (gm[..., None] * 0.85)
 salt = np.clip(1 - np.abs(Zp - (WL + 0.08)) / 0.1, 0, 1) * np.clip((nz(0.2, 3, 9) - 0.4) / 0.3, 0, 1)
 img = img * (1 - salt[..., None] * 0.35) + srgb('#d9d7cd') * salt[..., None] * 0.35
-# barnacle and weed patches lower down on the anti-fouling
-weed = (Zp < AF_TOP - 0.3) * np.clip((nz(0.25, 4, 11) - 0.62) / 0.12, 0, 1) * 0.6
+# barnacle and weed patches on the anti-fouling: thick just under the waterline, thinning out lower down
+near = np.clip((Zp - (AF_TOP - 2.4)) / 1.8, 0, 1) ** 1.5
+weed = (Zp < AF_TOP - 0.25) * np.clip((nz(0.25, 4, 11) - 0.72 + 0.12 * near) / 0.1, 0, 1) * (0.15 + 0.45 * near) * (0.75 + 0.5 * nz(0.04, 2, 12))
 img = img * (1 - weed[..., None]) + srgb('#56573a') * weed[..., None]
 # rust weeping from fittings, flood holes and bolts: streaks running down the curve of the hull
 streak = np.zeros((HH, HW))
@@ -901,7 +902,7 @@ if '--tris' in sys.argv:
 if QUICK:
     kit.bake_ao(distance=1.2, samples=8, refine=0.0, spacing=0.12)
 else:
-    kit.bake_ao(distance=1.2, samples=24, refine=0.06, spacing=0.07)
+    kit.bake_ao(distance=1.2, samples=12, refine=0.03, spacing=0.09)
 kit.dirt([sail, casing] + fins_fixed, amount=0.35, color='#6a6458')
 
 # ───────────────────────── what the game reads ─────────────────────────
@@ -922,6 +923,6 @@ if '--no-preview' not in sys.argv:
     if QUICK:
         kit.preview('submarine', views=('hero', 'side'), size=(800, 450), samples=10, ground=-3.2)
     else:
-        kit.preview('submarine', views=('hero', 'hero_back', 'side', 'top', 'low', 'under'), extra=('ao', 'wire'), size=(960, 540), samples=16, ground=-3.3,
+        kit.preview('submarine', views=('hero', 'hero_back', 'side', 'under'), size=(800, 450), samples=12, ground=-3.3,
                     closeups={'sail': ((0, -5.2, 5.0), 3.2, -40, 15), 'stern': ((0, 16.5, 0), 3.6, 130, 10), 'bow': ((0, -15.5, 0), 3.6, -60, 5),
-                              'viewports': ((2.8, 2.5, 0.3), 3.0, 80, 5), 'hatch': ((0, -5.2, 6.1), 1.1, 160, 40), 'deck': ((0, -11, 3.4), 2.4, -30, 30)})
+                              'viewports': ((2.8, 2.5, 0.3), 3.0, 80, 5)})
