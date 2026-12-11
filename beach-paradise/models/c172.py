@@ -185,7 +185,7 @@ lens_red = kit.material('lens_red', '#c41010', rough=0.15, emissive='#ff2010', e
 lens_green = kit.material('lens_green', '#10a040', rough=0.15, emissive='#20ff60', emissive_strength=0.35)
 lens_white = kit.material('lens_white', '#e8e8e0', rough=0.1, emissive='#ffffff', emissive_strength=0.25)
 lamp = kit.lib('chrome', 'lamp_reflector', rough=0.1)
-glass = kit.material('window', '#46545c', rough=0.03, alpha=0.42, blend='blend', double_sided=False, cast_shadow=False, coat=0.0, env=1.0)    # one-sided: tinted from outside, clear from the seats
+glass = kit.material('window', '#334049', rough=0.03, alpha=0.56, blend='blend', double_sided=False, cast_shadow=False, coat=0.0, env=1.0)    # one-sided: tinted from outside, clear from the seats
 rubber_seal = kit.material('seal', '#1a1a1b', rough=0.7)
 nonskid = kit.material('wing_walk', '#2b2b2b', rough=0.92, detail='nonskid', detail_strength=0.8)
 inside_paint = kit.material('cabin_paint', '#8f8a80', rough=0.7, env=0.6)
@@ -618,21 +618,21 @@ PROP_R = 0.952                       # 75 inch propeller
 nose_bits = []
 # the two cooling inlets either side of the spinner: a dark duct with a rolled lip
 for s in (1, -1):
-    cx, cy = s * 0.258, 1.225
-    ring = [(cx + 0.095 * math.cos(a) * (1 + 0.15 * math.cos(a) * s), cy + 0.085 * math.sin(a)) for a in np.linspace(0, TAU, 20, endpoint=False)]
-    pts = [(x, y, float(Z0F) + 0.01 + 0.012 * (abs(x) - 0.1)) for x, y in ring]
+    cx, cy = s * 0.245, 1.225
+    ring = [(cx + 0.088 * math.cos(a) * (1 + 0.15 * math.cos(a) * s), cy + 0.085 * math.sin(a)) for a in np.linspace(0, TAU, 20, endpoint=False)]
+    pts = [(x, y, float(Z0F) - 0.007) for x, y in ring]
     lip = kit.tube('inlet_lip_%d' % s, Bs(pts), 0.012, mat=paint, verts=8, closed=True)
     duct = kit.extrude('inlet_duct_%d' % s, [(x, y) for x, y in ring][::-1] if s > 0 else [(x, y) for x, y in ring], 0.10, mat=black_matte)
     duct.data.transform(Matrix(((-1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))    # outline (x, y) -> Blender (-x, z), depth -> +Y (back)
-    duct.data.transform(Matrix.Translation((0, float(Z0F) + 0.012, 0)))
+    duct.data.transform(Matrix.Translation((0, float(Z0F) - 0.003, 0)))
     kit.fix_normals(duct)
     nose_bits += [lip, duct]
 # landing and taxi lights in the lower nose cap, under the spinner
 for k, x in enumerate((-0.075, 0.075)):
     nose_bits.append(kit.lathe('lamp_refl_%d' % k, [(0.0, -0.035), (0.02, -0.03), (0.042, -0.012), (0.05, 0.0)], steps=16, mat=lamp, smooth=50))
-    at(nose_bits[-1], (x, 0.985, float(Z0F) + 0.035), rx=math.pi / 2)
-    nose_bits.append(kit.cylinder('lamp_lens_%d' % k, 0.05, 0.004, B((x, 0.985, float(Z0F) + 0.03)), mat=glass, verts=16, axis='y'))
-nose_bits.append(kit.box('lamp_bezel', (0.27, 0.02, 0.11), B((0.0, 0.985, float(Z0F) + 0.035)), mat=black_matte, bevel=0.02))
+    at(nose_bits[-1], (x, 0.95, float(Z0F) - 0.004), rx=math.pi / 2)
+    nose_bits.append(kit.cylinder('lamp_lens_%d' % k, 0.05, 0.004, B((x, 0.95, float(Z0F) - 0.009)), mat=glass, verts=16, axis='y'))
+nose_bits.append(kit.box('lamp_bezel', (0.27, 0.012, 0.11), B((0.0, 0.95, float(Z0F) - 0.002)), mat=black_matte, bevel=0.02))
 # the carburettor air intake under the nose cap: a grille
 CARB_Y = float(BOT(-0.62)) + 0.012
 nose_bits.append(kit.box('carb_inlet', (0.16, 0.08, 0.05), B((0.0, CARB_Y, -0.62)), mat=black_matte, bevel=0.012))
