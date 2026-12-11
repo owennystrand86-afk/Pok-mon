@@ -22,7 +22,7 @@ const PL = {
   main: [new THREE.Vector3(-1.265, 0, 1.46), new THREE.Vector3(1.265, 0, 1.46)], mainR: 0.222,
   nose: new THREE.Vector3(0, 0, -0.19), noseR: 0.188,
   tip: new THREE.Vector3(5.40, 2.07, 1.58), stub: new THREE.Vector3(3.15, 2.03, 0.97),
-  hub: new THREE.Vector3(0, 1.205, -0.905), propR: 0.952, eye: new THREE.Vector3(-0.27, 1.745, 1.30), door: new THREE.Vector3(-1.0, 0, 0.85),
+  hub: new THREE.Vector3(0, 1.205, -0.93), propR: 0.952, eye: new THREE.Vector3(-0.27, 1.72, 1.17), door: new THREE.Vector3(-1.0, 0, 0.85),
   wing: { span: 5.485, root: 0.56, y: 2.005, le: 0.62, chord: 1.636, tipChord: 1.12, te: 2.256, kink: 2.55, dih: 0.0302, brk: 3.03 },
   flap: [0.585, 3.005], flapSlide: [0, -0.13, 0.20],
   inertia: new THREE.Vector3(1.5, 2.2, 1.4),           // pitch, yaw, roll: squared radii of gyration (m²)

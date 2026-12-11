@@ -185,7 +185,7 @@ lens_red = kit.material('lens_red', '#c41010', rough=0.15, emissive='#ff2010', e
 lens_green = kit.material('lens_green', '#10a040', rough=0.15, emissive='#20ff60', emissive_strength=0.35)
 lens_white = kit.material('lens_white', '#e8e8e0', rough=0.1, emissive='#ffffff', emissive_strength=0.25)
 lamp = kit.lib('chrome', 'lamp_reflector', rough=0.1)
-glass = kit.material('window', '#c9c6a2', rough=0.05, alpha=0.30, blend='blend', double_sided=True, coat=0.0, env=1.0)
+glass = kit.material('window', '#b4c4c8', rough=0.04, alpha=0.10, blend='blend', double_sided=False, cast_shadow=False, coat=0.0, env=0.7)
 rubber_seal = kit.material('seal', '#1a1a1b', rough=0.7)
 nonskid = kit.material('wing_walk', '#2b2b2b', rough=0.92, detail='nonskid', detail_strength=0.8)
 inside_paint = kit.material('cabin_paint', '#8f8a80', rough=0.7, env=0.6)
@@ -194,14 +194,14 @@ inside_paint = kit.material('cabin_paint', '#8f8a80', rough=0.7, env=0.6)
 # Profiles along the fuselage (z = station from the firewall, game metres): top, bottom, half width, the height of
 # the widest line, and the superellipse exponents of the upper and lower halves of each section.
 TOP = pchip([-0.875, -0.84, -0.55, -0.25, 0.0, 0.09, 0.36, 0.63, 0.75, 2.20, 2.32, 2.55, 2.85, 3.15, 3.6, 4.5, 5.5, 6.3, 6.78],
-            [1.372, 1.40, 1.43, 1.465, 1.495, 1.505, 1.745, 1.932, 1.938, 1.938, 1.925, 1.80, 1.62, 1.515, 1.475, 1.44, 1.41, 1.385, 1.36])
+            [1.415, 1.44, 1.475, 1.505, 1.53, 1.54, 1.76, 1.932, 1.938, 1.938, 1.93, 1.865, 1.775, 1.70, 1.635, 1.575, 1.535, 1.505, 1.485])
 BOT = pchip([-0.875, -0.84, -0.6, -0.3, 0.0, 0.3, 0.7, 1.2, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 6.6, 6.78],
-            [0.89, 0.865, 0.825, 0.795, 0.765, 0.695, 0.648, 0.632, 0.632, 0.652, 0.69, 0.775, 0.855, 0.94, 1.0, 1.04])
+            [0.925, 0.885, 0.815, 0.775, 0.75, 0.695, 0.648, 0.632, 0.632, 0.648, 0.675, 0.755, 0.845, 0.945, 1.02, 1.05])
 WID = pchip([-0.875, -0.84, -0.7, -0.5, -0.25, 0.0, 0.4, 0.9, 1.6, 2.1, 2.6, 3.2, 4.0, 5.0, 6.0, 6.6, 6.78],
-            [0.28, 0.315, 0.37, 0.425, 0.475, 0.503, 0.538, 0.552, 0.548, 0.528, 0.468, 0.378, 0.29, 0.205, 0.135, 0.10, 0.08])
-YC = pchip([-0.875, 0.0, 1.0, 2.2, 3.0, 4.0, 5.5, 6.78], [1.14, 1.12, 1.12, 1.15, 1.17, 1.18, 1.20, 1.23])
-NT = pchip([-0.875, -0.2, 0.3, 2.2, 3.0, 4.0, 6.78], [2.5, 2.7, 3.1, 3.2, 2.5, 2.3, 2.2])
-NB = pchip([-0.875, -0.2, 0.4, 2.2, 3.2, 6.78], [2.6, 2.9, 3.5, 3.4, 2.5, 2.2])
+            [0.375, 0.40, 0.44, 0.47, 0.495, 0.512, 0.54, 0.552, 0.55, 0.535, 0.495, 0.43, 0.355, 0.27, 0.19, 0.14, 0.12])
+YC = pchip([-0.875, 0.0, 1.0, 2.2, 3.0, 4.0, 5.5, 6.78], [1.16, 1.13, 1.12, 1.15, 1.18, 1.21, 1.24, 1.27])
+NT = pchip([-0.875, -0.2, 0.3, 2.2, 3.0, 4.0, 6.78], [3.3, 3.4, 3.2, 3.2, 3.0, 2.9, 2.7])
+NB = pchip([-0.875, -0.2, 0.4, 2.2, 3.2, 6.78], [3.5, 3.5, 3.6, 3.4, 3.2, 3.0])
 Z0F, Z1F = -0.875, 6.78
 
 
@@ -308,9 +308,9 @@ def pillar_y(z, off=0.0):
 
 
 DOOR_POLY = rounded_poly([(0.20, 0.755), (0.20, 1.40), (0.655, 1.885), (1.46, 1.885), (1.46, 0.755)], 0.045)
-DWIN_POLY = rounded_poly([(0.29, 1.29), (0.29, 1.43), (0.665, 1.835), (1.39, 1.835), (1.39, 1.29)], 0.06)
-RSW_POLY = rounded_poly([(1.56, 1.30), (1.56, 1.835), (2.08, 1.835), (2.29, 1.62), (2.35, 1.42), (2.27, 1.30)], 0.06)
-RW_POLY = [(2.30, 1.79), (2.30, 2.4), (3.25, 2.4), (3.25, 1.50), (3.06, 1.53)]
+DWIN_POLY = rounded_poly([(0.29, 1.23), (0.29, 1.43), (0.665, 1.84), (1.39, 1.84), (1.39, 1.23)], 0.06)
+RSW_POLY = rounded_poly([(1.56, 1.23), (1.56, 1.845), (2.12, 1.845), (2.40, 1.64), (2.50, 1.40), (2.42, 1.23)], 0.06)
+RW_POLY = [(2.30, 1.80), (2.30, 2.4), (3.32, 2.4), (3.32, 1.60), (3.10, 1.625)]
 STEP_Z = 1.20
 
 outer = skin_mesh('fuselage', paint)
@@ -559,24 +559,25 @@ elev.append(kit.tube('elev_torque_tube', Bs([(-0.12, ST_Y, EL_HINGE + 0.03), (0.
 # fin with the dorsal fillet, and the rudder
 RUD_H0, RUD_H1 = 6.765, 6.845      # hinge line z at the bottom and the top
 FIN_TOP = 2.625
+DORSAL_Y = 1.80                     # where the dorsal fillet meets the fin's swept leading edge
 def rud_hinge(y):
     return RUD_H0 + (RUD_H1 - RUD_H0) * (y - 1.15) / (FIN_TOP - 1.15)
 
 
 def fin_le(y):
-    if y < 1.66:
-        return 3.30 + (5.62 - 3.30) * max(0.0, (y - 1.43) / (1.66 - 1.43)) ** 1.0
-    return 5.62 + (6.42 - 5.62) * (y - 1.66) / (FIN_TOP - 1.66)
+    if y < DORSAL_Y:
+        return 3.40 + (5.50 - 3.40) * max(0.0, (y - 1.645) / (DORSAL_Y - 1.645)) ** 1.25
+    return 5.50 + (6.40 - 5.50) * (y - DORSAL_Y) / (FIN_TOP - DORSAL_Y)
 
 
 def fin_station(y, loop, le=None, te=None, th_k=1.0):
     le = fin_le(y) if le is None else le; te = rud_hinge(y) if te is None else te
     c = te - le
-    k = min(1.0, 0.45 / max(c, 0.05)) if y < 1.66 else 1.0          # the dorsal is a thin fairing, not a thick aerofoil
+    k = min(1.0, 0.45 / max(c, 0.05)) if y < DORSAL_Y else 1.0          # the dorsal is a thin fairing, not a thick aerofoil
     return np.array([(h * c * k * th_k, y, le + t * c) for t, h in loop])
 
 
-fin_ys = [1.30, 1.43, 1.47, 1.52, 1.58, 1.66, 1.85, 2.1, 2.35, 2.55, FIN_TOP]
+fin_ys = [1.38, 1.60, 1.645, 1.67, 1.70, 1.74, DORSAL_Y, 1.95, 2.15, 2.35, 2.55, FIN_TOP]
 fin = loft('fin', [fin_station(y, af_loop(0, 1, 13, m=0, th=0.10)) for y in fin_ys], paint, close1=True)
 tail_fixed.append(fin)
 def rud_te(y):
@@ -597,13 +598,13 @@ rudder_objs = [rudder]
 
 
 # ─────────────────────────────── the nose: cap, inlets, lights, spinner, propeller ───────────────────────────────
-HUB = (0.0, 1.205, -0.905)          # propeller hub (the blades' plane)
+HUB = (0.0, 1.205, -0.93)          # propeller hub (the blades' plane)
 PROP_R = 0.952                       # 75 inch propeller
 nose_bits = []
 # the two cooling inlets either side of the spinner: a dark duct with a rolled lip
 for s in (1, -1):
-    cx, cy = s * 0.185, 1.215
-    ring = [(cx + 0.095 * math.cos(a) * (1 + 0.15 * math.cos(a) * s), cy + 0.075 * math.sin(a)) for a in np.linspace(0, TAU, 20, endpoint=False)]
+    cx, cy = s * 0.235, 1.225
+    ring = [(cx + 0.105 * math.cos(a) * (1 + 0.15 * math.cos(a) * s), cy + 0.085 * math.sin(a)) for a in np.linspace(0, TAU, 20, endpoint=False)]
     pts = [(x, y, float(Z0F) + 0.01 + 0.012 * (abs(x) - 0.1)) for x, y in ring]
     lip = kit.tube('inlet_lip_%d' % s, Bs(pts), 0.012, mat=paint, verts=8, closed=True)
     duct = kit.extrude('inlet_duct_%d' % s, [(x, y) for x, y in ring][::-1] if s > 0 else [(x, y) for x, y in ring], 0.10, mat=black_matte)
@@ -622,12 +623,12 @@ nose_bits.append(kit.box('carb_inlet', (0.16, 0.08, 0.05), B((0.0, 0.875, -0.62)
 for i in range(6):
     nose_bits.append(kit.box('carb_bar_%d' % i, (0.004, 0.07, 0.045), B((-0.06 + i * 0.024, 0.87, -0.66)), mat=alu_dull))
 
-spin = kit.lathe('spinner', [(0.0, 0.0), (0.04, 0.012), (0.085, 0.045), (0.125, 0.095), (0.152, 0.15), (0.166, 0.2), (0.168, 0.235), (0.15, 0.242), (0.0, 0.242)],
+spin = kit.lathe('spinner', [(0.0, 0.0), (0.045, 0.012), (0.095, 0.05), (0.14, 0.105), (0.172, 0.165), (0.188, 0.225), (0.192, 0.262), (0.175, 0.27), (0.0, 0.27)],
                  steps=36, mat=paint, smooth=50)
 # lathe axis Z -> the game's -z (forwards): the tip leads
 spin.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
-at(spin, (0, HUB[1], HUB[2] - 0.115 + 0.0))
-spin_plate = kit.cylinder('spinner_plate', 0.168, 0.012, B((0, HUB[1], HUB[2] + 0.13)), mat=alu, verts=36, axis='y', bevel=0.004)
+at(spin, (0, HUB[1], float(Z0F) - 0.012 - 0.27))
+spin_plate = kit.cylinder('spinner_plate', 0.19, 0.012, B((0, HUB[1], float(Z0F) - 0.012)), mat=alu, verts=36, axis='y', bevel=0.004)
 
 
 def blade(name, sign):
@@ -798,7 +799,8 @@ fz = 6.30
 for s in (1, -1):
     details.append(kit.tube('nav_ant_%d' % s, Bs([(0, 2.30, fz), (s * 0.18, 2.36, fz + 0.12), (s * 0.40, 2.40, fz + 0.30)]), [0.007, 0.005, 0.004], mat=black, verts=6, smooth=2))
 details.append(kit.box('xpdr_blade', (0.008, 0.06, 0.07), B((0, 0.60, 2.4)), rot=(0.25, 0, 0), mat=black, bevel=0.003))
-details.append(kit.tube('elt_whip', Bs([(0, TOP(4.0) - 0.004, 4.0), (0, TOP(4.0) + 0.25, 4.12)]), [0.004, 0.003], mat=black, verts=5))
+_ey = max(y for y in np.linspace(1.2, 1.7, 101) if skin_x(4.0, y) >= 0.10)
+details.append(kit.tube('elt_whip', Bs([(-0.10, _ey - 0.004, 4.0), (-0.16, _ey + 0.25, 4.12)]), [0.004, 0.003], mat=black, verts=5))
 # the rotating beacon on top of the fin
 bz = 6.62
 beacon = [kit.cylinder('beacon_base', 0.032, 0.03, B((0, FIN_TOP + 0.005, bz)), mat=black, verts=14, bevel=0.006),
@@ -856,7 +858,7 @@ for s in (1, -1):
 
 # ─────────────────────────────── the cabin ───────────────────────────────
 FLOOR = 0.70
-EYE = (-0.27, 1.745, 1.30)
+EYE = (-0.27, 1.72, 1.17)
 PNL_Z = 0.455                       # the instrument panel's face
 uph = kit.material('upholstery', '#6f6455', rough=0.9, detail='weave', detail_strength=0.8, env=0.6)
 uph_dk = kit.material('upholstery_dark', '#4a4038', rough=0.9, detail='weave', detail_strength=0.7, env=0.6)
@@ -1274,7 +1276,7 @@ for s in (1, -1):
 for s in (1, -1):
     def lining(gz, gy, s=s):
         return s * (skin_x(gz, gy) - 0.018)
-    zs, ys = np.linspace(0.24, 1.42, 10), np.linspace(0.80, 1.26, 5)
+    zs, ys = np.linspace(0.24, 1.42, 10), np.linspace(0.80, 1.21, 5)
     verts = [(float(lining(z, y)), float(y), float(z)) for z in zs for y in ys]
     faces = [(i * 5 + j, i * 5 + j + 1, (i + 1) * 5 + j + 1, (i + 1) * 5 + j) for i in range(9) for j in range(4)]
     lp = gmesh('door_lining_%d' % s, verts, faces, trim_beige, [(v[2], v[1]) for f in faces for v in [verts[k] for k in f]], smooth=30)
@@ -1284,14 +1286,14 @@ for s in (1, -1):
     doors[s].append(kit.box('inner_handle_%d' % s, (0.02, 0.10, 0.02), B((s * (float(skin_x(1.3, 1.18)) - 0.035), 1.18, 1.30)), mat=chrome, bevel=0.006))
     doors[s].append(kit.box('window_crank_%d' % s, (0.03, 0.05, 0.02), B((s * (float(skin_x(0.6, 1.26)) - 0.03), 1.26, 0.6)), mat=chrome, bevel=0.006))
     # rear sidewall panel and a pocket
-    zs, ys = np.linspace(1.50, 2.40, 6), np.linspace(0.78, 1.28, 4)
+    zs, ys = np.linspace(1.50, 2.40, 6), np.linspace(0.78, 1.21, 4)
     verts = [(float(s * (skin_x(z, y) - 0.02)), float(y), float(z)) for z in zs for y in ys]
     faces = [(i * 4 + j, i * 4 + j + 1, (i + 1) * 4 + j + 1, (i + 1) * 4 + j) for i in range(5) for j in range(3)]
     cabin.append(face_dir(gmesh('sidewall_%d' % s, verts, faces, trim_beige, [(v[2], v[1]) for f in faces for v in [verts[k] for k in f]], smooth=30), (-s, 0, 0)))
     # air vent in the upper corner at the wing root, and a sun visor
     cabin.append(kit.cylinder('cabin_vent_%d' % s, 0.03, 0.03, B((s * 0.44, 1.865, 0.78)), mat=trim_beige, verts=14, bevel=0.006))
     cabin.append(kit.cylinder('cabin_vent_tube_%d' % s, 0.018, 0.05, B((s * 0.44, 1.835, 0.78)), mat=black, verts=10, bevel=0.004))
-    cabin.append(kit.box('visor_%d' % s, (0.32, 0.012, 0.13), B((s * 0.25, 1.86, 0.74)), rot=(0.35, 0, 0), mat=kit.plastic('visor', '#2e2d26', rough=0.3)))
+    cabin.append(kit.box('visor_%d' % s, (0.32, 0.012, 0.15), B((s * 0.25, 1.905, 0.86)), rot=(1.50, 0, 0), mat=kit.plastic('visor', '#2e2d26', rough=0.3)))
 # the door sill trims
 for s in (1, -1):
     cabin.append(kit.box('sill_%d' % s, (0.05, 1.25, 0.012), B((s * 0.50, FLOOR + 0.05, 0.83)), mat=alu_dull, bevel=0.003))
@@ -1383,7 +1385,7 @@ def letters_on(name, txt, size, side, zc, yc, surf, mat, off=0.0018, skew=0.0):
 def fin_x(z, y):
     le, te = fin_le(y), rud_hinge(y)
     c = te - le; t = min(max((z - le) / c, 0.0), 1.0)
-    k = min(1.0, 0.45 / max(c, 0.05)) if y < 1.66 else 1.0
+    k = min(1.0, 0.45 / max(c, 0.05)) if y < DORSAL_Y else 1.0
     return float(naca_yt(t, 0.10)) * c * k
 
 
