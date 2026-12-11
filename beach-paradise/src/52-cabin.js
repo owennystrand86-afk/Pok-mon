@@ -1,12 +1,42 @@
 
 // ───────────────────── 29. The log cabin ─────────────────────
-// A cabin on log stilts behind the beach, facing the sunset. You start inside it.
+// A hand-built log cabin on a fieldstone foundation behind the beach, facing the sunset. You start inside it.
+// The building and everything in it are Blender models (models/cabin.py, cabin_interior.py, and cabin_bits.py for
+// the stepping stones and the wreckage); this file sets them down, swings the doors and windows, lights the lamps
+// and the fire, and gives walls, floors and furniture their colliders. Without the asset pack a plain cabin of
+// boxes stands in, with all the same behaviour.
 // Local space: x to the right, z toward the back (the porch and the sea are at -z), y up from the floor.
-const CW = 5.0, CD = 3.5, CWALL = 2.6, CRIDGE = 4.55, CPORCH = 6.0;
+const CW = 5.0, CD = 3.5, CWALL = 2.6, CPORCH = 6.0;
+// the underside of the roof boards is y = CROOF - CSLOPE * |z| (models/cabin_layout.py); the porch roof's eave
+const CROOF = 5.334, CSLOPE = 0.70, CRIDGE = CROOF, CPEAVE = CPORCH + 0.32;
 const CABIN = {
-  x: 0, z: 0, yaw: 0, floor: 0, group: null, fireOn: false, lampsOn: 0, inside: false, spawn: null,
-  tea: 0, fan: null, flames: null, glow: null, sleepT: -1, sleepTo: 0,
+  x: 0, z: 0, yaw: 0, floor: 0, group: null, fireOn: false, lampsOn: 0, dayFill: 0.25, inside: false, spawn: null,
+  tea: 0, fan: null, fanA: 0, flames: null, sleepT: -1, sleepTo: 0, model: null, interior: null, bulbs: [],
   uniforms: { uLamps: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }, uLampCol: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, uCabinInv: { value: new THREE.Matrix4().makeTranslation(1e5, 0, 0) }, uDoorOpen: { value: 1 }, uLampFill: { value: new THREE.Vector3() } },
+};
+// where things are when the models do not say (the same numbers the models are built to)
+const CABIN_PLAN = {
+  windows: [
+    { id: 'a', wall: 'front', rect: [-4.45, -1.45, 0.80, 2.15] }, { id: 'b', wall: 'front', rect: [2.5, 4.3, 0.85, 2.1] },
+    { id: 'c', wall: 'back', rect: [-3.7, -2.3, 1.05, 1.95] }, { id: 'd', wall: 'right', rect: [-1.2, 0.6, 0.9, 2.0] },
+  ],
+  door: { rect: [-0.7, 0.4, 0, 2.18], sign: -1, open: 1.55 },
+  stairs: { drop: 1.09, n: 7, run: 0.33, hw: 1.25 },
+  chimney: [-6.4, -5.17, -0.91, 0.91, 6.3], breast: [-4.9, -4.415, -1.0, 1.0, 2.55], hearth: [-4.9, -3.795, -1.14, 1.14, 0.17],
+  woodpile: [-5.92, -5.32, 1.15, 2.75, 0.0], chairs: [[-3.1, -4.85, 0.12], [-1.7, -4.85, -0.1]], table: [-2.4, -4.6],
+  porch_posts: [[-4.85, -1.6, 1.6, 4.85], -5.8],
+  // furniture colliders [x0, x1, z0, z1, top]
+  boxes: [[-4.75, -1.35, 2.85, 3.5, 0.95], [-0.95, 0.25, 1.63, 2.47, 0.8], [-1.8, -0.85, -1.2, 1.0, 0.7], [-3.2, -2.6, -0.6, 0.4, 0.45],
+    [1.39, 1.75, -3.25, -2.05, 1.95], [-4.4, -1.5, -3.5, -2.85, 0.5], [2.5, 4.3, 1.25, 3.5, 0.65], [1.95, 2.45, 2.95, 3.5, 0.55],
+    [4.35, 4.9, 2.95, 3.5, 0.55], [4.33, 5.0, -3.25, -1.95, 2.0]],
+  lamps: [[-0.35, 1.62, 2.05], [-1.0, 1.4, -1.55], [2.2, 0.95, 3.2]], fireLight: [-4.57, 0.5, 0], fire: [-4.98, 0.17, 0],
+  kettle: [-1.62, 1.0, 3.03], kettlePrompt: [-1.67, 2.12],
+  seats: {
+    window: { eye: [-2.95, 1.25, -2.85], at: [-2.95, -2.6], yaw: 0, pitch: 0.02 },
+    sofa: { eye: [-1.4, 1.15, -0.1], at: [-2.2, -0.1], yaw: Math.PI / 2, pitch: -0.1 },
+    table: { eye: [-1.17, 1.2, 2.05], at: [-1.17, 1.45], yaw: -Math.PI / 2, pitch: -0.15 },
+    bed: { eye: [3.4, 0.95, 3.0], at: [3.4, 0.9], yaw: 0, pitch: 0.06 },
+  },
 };
 const WALLS = []; // solid boxes: { x, z, hx, hz, rot, y0, y1 }
 function cabinToWorld(x, y, z) {
@@ -20,7 +50,7 @@ function worldToCabin(x, z) {
 function insideCabin(x, y, z) {
   if (!CABIN.group || CABIN.destroyed) return false;
   const l = worldToCabin(x, z);
-  return Math.abs(l.x) < CW && Math.abs(l.z) < CD && y > CABIN.floor - 0.3 && y < CABIN.floor + CRIDGE;
+  return Math.abs(l.x) < CW && Math.abs(l.z) < CD && y > CABIN.floor - 0.3 && y < CABIN.floor + CROOF - CSLOPE * Math.abs(l.z) + 0.1;
 }
 // choose a level-ish spot a little behind the arrival beach, clear of the trail and the river
 function cabinSite() {
@@ -47,7 +77,7 @@ function cabinSite() {
 const CABIN_HEAD = /* glsl */`
 uniform vec4 uLamps[4]; uniform vec3 uLampFill; uniform vec3 uLampCol[4]; uniform mat4 uCabinInv; uniform float uDoorOpen;
 // inside the room: within the walls and under the roof boards
-float cabinInside(vec3 wp){ vec3 l = (uCabinInv * vec4(wp, 1.0)).xyz; return step(abs(l.x), 4.98) * step(abs(l.z), 3.48) * step(-0.1, l.y) * step(l.y, 4.55 - 0.557 * abs(l.z) + 0.11); }
+float cabinInside(vec3 wp){ vec3 l = (uCabinInv * vec4(wp, 1.0)).xyz; return step(abs(l.x), 4.98) * step(abs(l.z), 3.48) * step(-0.1, l.y) * step(l.y, 5.334 - 0.70 * abs(l.z) + 0.05); }
 float cRect(vec2 q, vec4 r){ return step(r.x, q.x) * step(q.x, r.y) * step(r.z, q.y) * step(q.y, r.w); }
 // does sunlight reach this point inside the cabin? only through the windows and the open door
 float cabinSunVis(vec3 wp){
@@ -63,8 +93,8 @@ float cabinSunVis(vec3 wp){
       v = max(cRect(e.xy, vec4(-4.45, -1.45, 0.8, 2.15)) * (1.0 - step(abs(e.x + 3.95), 0.03)) * (1.0 - step(abs(e.x + 2.95), 0.03)) * (1.0 - step(abs(e.x + 1.95), 0.03)),
               max(cRect(e.xy, vec4(-0.7, 0.4, -0.1, 2.18)) * uDoorOpen, cRect(e.xy, vec4(2.5, 4.3, 0.85, 2.1)) * (1.0 - step(abs(e.x - 3.4), 0.03))));
       // the porch roof shades the front of the cabin unless the sun is low
-      float t2 = (-6.3 - p.z) / d.z; vec3 e2 = p + d * t2;
-      if (e2.y > 2.1 && abs(e2.x) < 5.4) v = 0.0;
+      float t2 = (-6.32 - p.z) / d.z; vec3 e2 = p + d * t2;
+      if (e2.y > 2.25 && abs(e2.x) < 5.5) v = 0.0;
     } else v = cRect(e.xy, vec4(-3.7, -2.3, 1.05, 1.95)) * (1.0 - step(abs(e.x + 3.0), 0.03));
   } else if (d.x > 0.0) v = cRect(e.zy, vec4(-1.2, 0.6, 0.9, 2.0)) * (1.0 - step(abs(e.z + 0.3), 0.03));
   return v;
@@ -83,16 +113,14 @@ const CABIN_SHADE = /* glsl */`
 if (cabinInside(vWPos) > 0.5) {
   float sv = cabinSunVis(vWPos);
   reflectedLight.directDiffuse *= sv; reflectedLight.directSpecular *= sv;
-  reflectedLight.indirectDiffuse *= 0.5; reflectedLight.indirectSpecular *= 0.4;
+  reflectedLight.indirectDiffuse *= 0.72; reflectedLight.indirectSpecular *= 0.45;
 }
 `;
 const cabinShader = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', CABIN_SHADE); };
 function cabinMat(key, o = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 0.85, metalness: o.metal || 0, map: o.map || null, side: o.side || THREE.FrontSide });
-  if (o.env) CABIN.envMats.push(m);
   return patch(m, { key, uniforms: CABIN.uniforms, fHead: CABIN_HEAD, fLight: CABIN_LIGHT, onShader: cabinShader, fColor: o.grain ? `{ float gr = texture2D(uNoiseTex, vec2((vWPos.x + vWPos.z) * 0.33, vWPos.y * 2.6)).a; diffuseColor.rgb *= 0.84 + 0.3 * gr; }` : (o.fColor || ''), fNormal: o.fNormal || '' });
 }
-CABIN.envMats = [];
 // a horizontal log from a to b along one axis, with lighter end grain
 function logGeo(len, r, color) {
   const g = new THREE.CylinderGeometry(r, r * 0.97, len, 12, 1).toNonIndexed();
@@ -114,352 +142,221 @@ function cutSpans(from, to, holes, y, r) {
   }
   return segs;
 }
+const _cabY = new THREE.Vector3(0, 1, 0);
+const cabinDir = (x, z) => new THREE.Vector3(x, 0, z).applyAxisAngle(_cabY, CABIN.yaw);
 function buildCabin() {
-  const G = { wood: [], dark: [], stone: [], fabric: [], paint: [], metal: [], roof: [], glow: [] };
-  const add = (k, g) => G[k].push(g.attributes.color ? g : prep(g));
-  const LOG = [0.3, 0.19, 0.11];
-  const B = (k, w, h, d, c, x, y, z, rx, ry, rz) => add(k, bx(w, h, d, c, x, y, z, rx, ry, rz));
-  const Cy = (k, rt, rb, h, seg, c, x, y, z, rx, ry, rz) => add(k, cy(rt, rb, h, seg, c, x, y, z, rx, ry, rz));
-  // --- log walls with openings ---
-  const front = [{ a: -4.45, b: -1.45, y0: 0.8, y1: 2.15 }, { a: -0.7, b: 0.4, y0: -1, y1: 2.18 }, { a: 2.5, b: 4.3, y0: 0.85, y1: 2.1 }];
-  const back = [{ a: -3.7, b: -2.3, y0: 1.05, y1: 1.95 }, { a: -1.15, b: -0.15, y0: -1, y1: 2.18 }];
-  const right = [{ a: -1.2, b: 0.6, y0: 0.9, y1: 2.0 }];
-  const r = 0.15;
-  for (let k = 0; k < 10; k++) {
-    const yF = 0.15 + k * 0.28, yS = 0.29 + k * 0.28;
-    if (yF < CWALL) {
-      for (const [z, holes] of [[-CD, front], [CD, back]]) for (const [a, b] of cutSpans(-CW - 0.32, CW + 0.32, holes, yF, r)) if (b - a > 0.12) {
-        const g = logGeo(b - a, r * rand(0.94, 1.04), LOG); g.rotateZ(Math.PI / 2); g.translate((a + b) / 2, yF, z); add('wood', g);
-      }
-    }
-    if (yS < CWALL) {
-      for (const [x, holes] of [[-CW, []], [CW, right]]) for (const [a, b] of cutSpans(-CD - 0.32, CD + 0.32, holes, yS, r)) if (b - a > 0.12) {
-        const g = logGeo(b - a, r * rand(0.94, 1.04), LOG); g.rotateX(Math.PI / 2); g.translate(x, yS, (a + b) / 2); add('wood', g);
-      }
-    }
-  }
-  // squared sill timbers under the side walls
-  for (const x of [-CW, CW]) B('wood', 0.3, 0.16, 2 * CD + 0.5, [0.26, 0.17, 0.1], x, 0.08, 0);
-  // gable ends: vertical boards under the roof
-  const roofY = z => CRIDGE - (CRIDGE - CWALL) * Math.abs(z) / CD;
-  for (const x of [-CW, CW]) for (let z = -CD + 0.1; z < CD; z += 0.21) {
-    const h = roofY(z) - CWALL + 0.15; if (h < 0.05) continue;
-    B('wood', 0.06, h, 0.2, [0.34, 0.23, 0.14], x, CWALL + h / 2 - 0.05, z);
-  }
-  // interior partition (planks) with a doorway into the bedroom
-  for (let z = -CD + 0.1; z < CD - 0.05; z += 0.17) {
-    if (z > -0.55 && z < 0.55) { B('wood', 0.07, CWALL - 2.12, 0.16, [0.4, 0.29, 0.19], 1.8, 2.12 + (CWALL - 2.12) / 2, z); continue; }
-    { const v = rand(0.88, 1.1); B('wood', 0.07, CWALL, 0.16, [0.4 * v, 0.29 * v, 0.19 * v], 1.8, CWALL / 2, z); }
-  }
-  for (const z of [-0.6, 0.6]) B('dark', 0.12, 2.15, 0.08, [0.36, 0.25, 0.16], 1.8, 1.07, z);
-  // the back doorway out to the deck
-  for (const x of [-1.2, -0.1]) B('dark', 0.1, 2.2, 0.34, [0.36, 0.25, 0.16], x, 1.1, CD);
-  B('dark', 1.2, 0.12, 0.34, [0.36, 0.25, 0.16], -0.65, 2.22, CD);
-  // floor: planks running front to back over the house and the porch
-  for (let x = -CW + 0.09; x < CW; x += 0.18) { const v = rand(0.82, 1.12); B('wood', 0.17, 0.06, CD + CPORCH, [0.36 * v, 0.245 * v, 0.15 * v], x, -0.03, (CD - CPORCH) / 2); }
-  for (const z of [-CPORCH + 0.2, -CD, -1, 1.2, CD]) { const g = logGeo(2 * CW + 0.3, 0.13, [0.4, 0.28, 0.18]); g.rotateZ(Math.PI / 2); g.translate(0, -0.2, z); add('wood', g); }
-  // stilts down to the sand
-  for (const x of [-CW, -1.6, 1.8, CW]) for (const z of [-CPORCH + 0.2, -CD, 0, CD]) {
-    const w = cabinToWorld(x, 0, z), g0 = groundHeight(w.x, w.z) - CABIN.floor - 0.3;
-    Cy('wood', 0.14, 0.16, -g0, 9, [0.42, 0.3, 0.2], x, g0 / 2 - 0.05, z);
-  }
-  // roof: two slopes of weathered boards, a ridge log, and a lean-to over the porch
-  const slope = (CRIDGE - CWALL) / CD, ang = Math.atan(slope);
-  for (const sd of [-1, 1]) for (let t = 0.12; t < CD + (sd < 0 ? 0.35 : 0.8); t += 0.235) {
-    const z = sd * t, y = CRIDGE + 0.12 - slope * t;
-    const c = [0.13, 0.25, 0.19].map(v => v * rand(0.94, 1.05));
-    B('roof', 2 * CW + 1.1, 0.05, 0.27, c, 0, y, z, sd * ang);
-  }
-  { const g = logGeo(2 * CW + 1.2, 0.13, [0.36, 0.26, 0.17]); g.rotateZ(Math.PI / 2); g.translate(0, CRIDGE + 0.17, 0); add('wood', g); }
-  for (const x of [-3.4, -0.9, 1.8, 3.6]) { const g = logGeo(2 * CD + 0.4, 0.11, [0.44, 0.31, 0.2]); g.rotateX(Math.PI / 2); g.translate(x, CWALL - 0.02, 0); add('wood', g); }
-  // top plates under the eaves
-  for (const z of [-CD, CD]) { const g = logGeo(2 * CW + 0.5, 0.13, [0.42, 0.29, 0.19]); g.rotateZ(Math.PI / 2); g.translate(0, CWALL - 0.03, z); add('wood', g); }
-  const pSlope = 0.12, pY = 2.47;
-  for (let t = 0.1; t < CPORCH - CD + 0.4; t += 0.235) B('roof', 2 * CW + 0.8, 0.05, 0.27, [0.13, 0.25, 0.19].map(v => v * rand(0.94, 1.05)), 0, pY - pSlope * t, -CD - t, -Math.atan(pSlope));
-  for (const x of [-4.85, -1.6, 1.6, 4.85]) Cy('wood', 0.09, 0.1, 2.0, 8, [0.45, 0.32, 0.21], x, 1.0, -CPORCH + 0.2);
-  { const g = logGeo(2 * CW + 0.4, 0.1, [0.42, 0.3, 0.2]); g.rotateZ(Math.PI / 2); g.translate(0, 2.0, -CPORCH + 0.2); add('wood', g); }
-  for (const x of [-4.85, -1.6, 1.6, 4.85]) B('wood', 0.08, 0.1, CPORCH - CD + 0.2, [0.44, 0.31, 0.2], x, pY - 0.09 - pSlope * ((CPORCH - CD) / 2 - 0.1), -(CD + CPORCH) / 2 + 0.1, -Math.atan(pSlope));
-  // porch railing (gap for the steps) and the steps down to the sand
-  const rail = (x0, z0, x1, z1) => {
-    const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
-    for (const y of [0.5, 0.95]) B('wood', 0.07, 0.07, len, [0.55, 0.41, 0.27], (x0 + x1) / 2, y, (z0 + z1) / 2, 0, ry);
-    for (let t = 0; t <= 1.001; t += 1 / Math.max(1, Math.round(len / 1.1))) B('wood', 0.09, 1.0, 0.09, [0.5, 0.36, 0.24], lerp(x0, x1, t), 0.5, lerp(z0, z1, t));
-    const w0 = cabinToWorld(x0, 0, z0), w1 = cabinToWorld(x1, 0, z1);
-    WALLS.push({ ...(() => { const m = cabinToWorld((x0 + x1) / 2, 0, (z0 + z1) / 2); return { x: m.x, z: m.z }; })(), hx: 0.05, hz: len / 2, rot: CABIN.yaw + ry, y0: CABIN.floor - 0.2, y1: CABIN.floor + 1.0 });
-  };
-  rail(-CW, -CPORCH + 0.05, -1.32, -CPORCH + 0.05); rail(1.32, -CPORCH + 0.05, CW, -CPORCH + 0.05);
-  rail(-CW, -CD, -CW, -CPORCH + 0.05); rail(CW, -CD, CW, -CPORCH + 0.05);
-  const fw = cabinToWorld(0, 0, -CPORCH - 1.2), groundFront = groundHeight(fw.x, fw.z);
-  // a proper staircase down from the porch: deep treads with risers, closed stringers, handrails on
-  // posts with balusters, and lanterns on the newel posts at the bottom
-  const drop = CABIN.floor - groundFront, nSteps = Math.max(2, Math.ceil(drop / 0.18)), rise = drop / nSteps, run = 0.33, SW = 1.25;
-  for (let s = 1; s < nSteps; s++) {
-    const y = -s * rise, z = -CPORCH - (s - 0.5) * run;
-    B('wood', 2 * SW, 0.055, run + 0.05, [0.56, 0.42, 0.28].map(v => v * rand(0.92, 1.06)), 0, y - 0.027, z);
-    B('dark', 2 * SW - 0.08, rise, 0.03, [0.3, 0.21, 0.13], 0, y + rise / 2 - 0.05, z + run / 2);
-    const w = cabinToWorld(0, 0, z);
-    PLATFORMS.push({ x: w.x, z: w.z, hx: SW, hz: run / 2 + 0.01, rot: CABIN.yaw, top: CABIN.floor + y, wood: true, cabin: true });
-  }
-  { const len = Math.hypot(nSteps * rise, nSteps * run), ang = -Math.atan2(rise, run), zb = -CPORCH - (nSteps - 0.6) * run, yb = -nSteps * rise;
-    for (const x of [-SW - 0.05, SW + 0.05]) {
-      B('dark', 0.09, 0.32, len, [0.34, 0.24, 0.15], x, yb / 2 - 0.12, -CPORCH - nSteps * run / 2, ang);
-      Cy('wood', 0.075, 0.085, 1.2, 8, [0.45, 0.32, 0.2], x, yb + 0.6, zb);
-      B('metal', 0.2, 0.05, 0.2, [0.15, 0.15, 0.16], x, yb + 1.22, zb); B('glow', 0.13, 0.17, 0.13, [1, 0.8, 0.5], x, yb + 1.33, zb); B('metal', 0.2, 0.06, 0.2, [0.15, 0.15, 0.16], x, yb + 1.45, zb);
-      const rl = Math.hypot(-yb, -CPORCH - zb + 0.0001);
-      B('wood', 0.075, 0.075, Math.hypot(yb, zb + CPORCH), [0.5, 0.36, 0.23], x, yb / 2 + 0.95, (zb - CPORCH) / 2, -Math.atan2(-yb, -(zb + CPORCH)));
-      for (let s = 1; s < nSteps; s++) { const y = -s * rise, z = -CPORCH - (s - 0.5) * run; B('wood', 0.035, 0.92, 0.035, [0.48, 0.34, 0.22], x, y + 0.44, z); }
-      void rl;
-    }
-    // stepping stones from the foot of the stairs toward the beach
-    for (let k = 0; k < 7; k++) { const z = zb - 1.0 - k * 0.95, xx = Math.sin(k * 1.3) * 0.35, w = cabinToWorld(xx, 0, z), gy = groundHeight(w.x, w.z) - CABIN.floor; Cy('stone', 0.36, 0.4, 0.12, 9, [0.52, 0.5, 0.46].map(v => v * rand(0.85, 1.1)), xx, gy + 0.03, z); }
-  }
-  // chimney and fireplace on the left wall
-  const chimneyBase = (() => { const w = cabinToWorld(-CW - 0.55, 0, 0); return groundHeight(w.x, w.z) - CABIN.floor - 0.2; })();
-  const stoneCol = () => { const v = rand(0.62, 1.12), w = rand(-0.03, 0.03); return [0.4 * v + w, 0.38 * v, 0.35 * v - w]; };
-  for (let y = chimneyBase; y < CRIDGE + 0.9; y += 0.32) for (let z = -0.5; z < 0.5; z += 0.34) B('stone', 0.95, 0.31, 0.33, stoneCol(), -CW - 0.55 + rand(-0.03, 0.03), y + 0.16, z + 0.17);
-  // a fieldstone foundation all the way round, instead of bare stilts
-  { const skirt = (x0, z0, x1, z1, skip) => {
-      const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L;
-      let row = 0;
-      for (let u = 0; u < L - 0.05;) {
-        const bl = Math.min(rand(0.42, 0.72), L - u), cxm = x0 + ux * (u + bl / 2), czm = z0 + uz * (u + bl / 2);
-        if (!(skip && skip(cxm, czm))) {
-          const w = cabinToWorld(cxm, 0, czm), gl = groundHeight(w.x, w.z) - CABIN.floor - 0.3;
-          let k = 0;
-          for (let y = gl; y < -0.19; y += 0.26, k++) { const hh = Math.min(0.26, -0.19 - y), off = (k + row) % 2 ? 0.06 : -0.06; B('stone', Math.abs(ux) > 0.5 ? bl - 0.03 : 0.34, hh - 0.025, Math.abs(uz) > 0.5 ? bl - 0.03 : 0.34, stoneCol(), cxm + ux * off, y + hh / 2, czm + uz * off); }
-        }
-        u += bl; row++;
-      }
-    };
-    skirt(-CW - 0.12, -CPORCH, -CW - 0.12, CD + 0.12); skirt(CW + 0.12, -CPORCH, CW + 0.12, CD + 0.12); skirt(-CW - 0.12, CD + 0.12, CW + 0.12, CD + 0.12);
-    skirt(-CW - 0.12, -CPORCH - 0.08, CW + 0.12, -CPORCH - 0.08, (x) => Math.abs(x) < SW + 0.15); }
-  // flower boxes under the front windows
-  for (const [a, b] of [[-4.45, -1.45], [2.5, 4.3]]) {
-    B('wood', b - a + 0.1, 0.22, 0.26, [0.36, 0.25, 0.15], (a + b) / 2, 0.68, -CD - 0.28);
-    for (let x = a + 0.12; x < b; x += 0.16) { const c = [[0.9, 0.15, 0.2], [0.98, 0.8, 0.2], [0.6, 0.3, 0.75], [0.98, 0.98, 0.95]][(Math.abs(x * 7) | 0) % 4]; add('paint', part(new THREE.IcosahedronGeometry(0.06, 0), c, x, 0.86 + rand(0, 0.06), -CD - 0.28 + rand(-0.06, 0.06))); add('paint', part(new THREE.IcosahedronGeometry(0.08, 0), [0.2, 0.42, 0.15], x + 0.05, 0.8, -CD - 0.28 + rand(-0.05, 0.05))); }
-  }
-  // lanterns either side of the door
-  for (const x of [-1.05, 0.75]) { B('metal', 0.16, 0.05, 0.22, [0.12, 0.12, 0.13], x, 1.72, -CD - 0.2); B('glow', 0.12, 0.2, 0.12, [1, 0.8, 0.5], x, 1.86, -CD - 0.22); B('metal', 0.18, 0.05, 0.18, [0.12, 0.12, 0.13], x, 1.99, -CD - 0.22); }
-  // a woodpile against the side wall by the chimney
-  for (let row = 0; row < 4; row++) for (let k = 0; k < 7 - row; k++) { const g = logGeo(0.9, rand(0.07, 0.09), [0.42, 0.3, 0.19]); g.rotateX(Math.PI / 2); { const w = cabinToWorld(-CW - 0.5, 0, 1.3 + k * 0.17 + row * 0.085), gy = groundHeight(w.x, w.z) - CABIN.floor; g.translate(-CW - 0.5 - (k % 2) * 0.02, gy + 0.09 + row * 0.15, 1.3 + k * 0.17 + row * 0.085); } add('wood', g); }
-  const hearthCol = () => { const v = rand(0.55, 0.85); return [0.36 * v, 0.33 * v, 0.3 * v]; };
-  for (let y = 0; y < 1.5; y += 0.25) for (const z of [-0.78, -0.55, 0.55, 0.78]) B('stone', 0.5, 0.24, 0.22, hearthCol(), -CW + 0.3, y + 0.12, z);
-  for (let z = -0.8; z < 0.8; z += 0.27) B('stone', 0.5, 0.26, 0.26, hearthCol(), -CW + 0.3, 1.25, z + 0.13);
-  B('dark', 0.1, 1.05, 1.0, [0.1, 0.08, 0.07], -CW + 0.08, 0.52, 0);
-  B('stone', 1.0, 0.08, 1.9, [0.26, 0.24, 0.22], -CW + 0.55, 0.04, 0);
-  B('wood', 0.62, 0.1, 1.95, [0.45, 0.31, 0.2], -CW + 0.3, 1.42, 0);
-  for (let i = 0; i < 3; i++) { const g = logGeo(0.55, 0.06, [0.3, 0.2, 0.12]); g.rotateX(Math.PI / 2); g.rotateY(rand(-0.4, 0.4)); g.translate(-CW + 0.36, 0.1 + (i === 2 ? 0.09 : 0), (i - 1) * 0.12); add('dark', g); }
-  // --- kitchen along the back wall ---
-  const sage = [0.4, 0.5, 0.44];
-  B('paint', 3.4, 0.86, 0.6, sage, -3.05, 0.43, CD - 0.32);
-  for (let x = -4.6; x < -1.5; x += 0.56) B('paint', 0.5, 0.66, 0.02, sage.map(v => v * 0.86), x + 0.27, 0.45, CD - 0.63);
-  B('wood', 3.5, 0.05, 0.66, [0.62, 0.45, 0.28], -3.05, 0.885, CD - 0.33);
-  B('metal', 0.72, 0.03, 0.42, [0.55, 0.57, 0.58], -3.0, 0.905, CD - 0.33);
-  Cy('metal', 0.015, 0.015, 0.3, 6, [0.7, 0.7, 0.72], -3.0, 1.05, CD - 0.1); B('metal', 0.03, 0.03, 0.18, [0.7, 0.7, 0.72], -3.0, 1.2, CD - 0.18);
-  B('dark', 0.62, 0.9, 0.62, [0.12, 0.12, 0.13], -1.65, 0.45, CD - 0.33);
-  for (const [dx, dz] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) add('metal', part(new THREE.TorusGeometry(0.07, 0.012, 5, 14).rotateX(Math.PI / 2), [0.22, 0.22, 0.24], -1.65 + dx, 0.91, CD - 0.33 + dz));
-  { const kx = -1.79, kz = CD - 0.47; add('paint', part(new THREE.SphereGeometry(0.11, 12, 8).scale(1, 0.8, 1), [0.78, 0.16, 0.1], kx, 1.0, kz)); add('paint', part(new THREE.ConeGeometry(0.025, 0.14, 6), [0.78, 0.16, 0.1], kx + 0.12, 1.03, kz, 0, 0, -1.1)); add('dark', part(new THREE.TorusGeometry(0.07, 0.01, 4, 12, Math.PI), [0.1, 0.1, 0.1], kx, 1.08, kz)); CABIN.kettle = { x: kx + 0.18, y: 1.08, z: kz }; }
-  for (const [y, w] of [[1.55, 3.0], [1.95, 3.0]]) { B('wood', w, 0.04, 0.26, [0.55, 0.4, 0.26], -3.05, y, CD - 0.17); }
-  const jarCols = [[0.8, 0.55, 0.25], [0.35, 0.55, 0.4], [0.9, 0.85, 0.7], [0.55, 0.3, 0.2], [0.85, 0.7, 0.3]];
-  for (let i = 0; i < 9; i++) Cy('fabric', 0.05, 0.05, rand(0.12, 0.22), 10, pick(jarCols), -4.4 + i * 0.36 + rand(-0.05, 0.05), 1.57 + 0.08, CD - 0.17);
-  for (let i = 0; i < 6; i++) Cy('paint', 0.11, 0.11, 0.015, 16, [0.92, 0.9, 0.85], -3.9 + i * 0.05, 2.07, CD - 0.12, Math.PI / 2 - 0.15);
-  for (let i = 0; i < 4; i++) Cy('fabric', 0.045, 0.04, 0.09, 10, pick([[0.85, 0.35, 0.25], [0.3, 0.45, 0.6], [0.9, 0.9, 0.85]]), -2.6 + i * 0.22, 2.0, CD - 0.17);
-  for (const [i, c] of [[0, [0.95, 0.55, 0.1]], [1, [0.95, 0.85, 0.2]], [2, [0.45, 0.65, 0.2]], [3, [0.85, 0.3, 0.15]]]) add('fabric', part(new THREE.SphereGeometry(0.045, 8, 6), c, -4.25 + (i % 2) * 0.08, 0.95 + (i > 1 ? 0.05 : 0), CD - 0.38 + (i % 2) * 0.06));
-  Cy('wood', 0.16, 0.11, 0.06, 14, [0.55, 0.38, 0.22], -4.2, 0.93, CD - 0.35);
-  // --- dining table and chairs ---
-  const tx = -0.35, tz = 2.05;
-  B('wood', 1.15, 0.05, 0.78, [0.55, 0.38, 0.23], tx, 0.76, tz);
-  for (const [dx, dz] of [[-0.5, -0.32], [0.5, -0.32], [-0.5, 0.32], [0.5, 0.32]]) B('wood', 0.05, 0.74, 0.05, [0.45, 0.31, 0.19], tx + dx, 0.37, tz + dz);
-  for (const s of [-1, 1]) {
-    B('wood', 0.42, 0.04, 0.42, [0.5, 0.35, 0.22], tx + s * 0.82, 0.45, tz);
-    for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) B('wood', 0.035, 0.45, 0.035, [0.45, 0.31, 0.19], tx + s * 0.82 + dx, 0.22, tz + dz);
-    B('wood', 0.04, 0.5, 0.42, [0.5, 0.35, 0.22], tx + s * 1.02, 0.72, tz);
-  }
-  Cy('paint', 0.13, 0.1, 0.05, 16, [0.92, 0.9, 0.86], tx, 0.81, tz);
-  for (let i = 0; i < 4; i++) add('fabric', part(new THREE.SphereGeometry(0.04, 8, 6), pick([[0.95, 0.55, 0.1], [0.95, 0.85, 0.2], [0.85, 0.2, 0.15]]), tx + rand(-0.05, 0.05), 0.86, tz + rand(-0.05, 0.05)));
-  // hanging lamp over the table
-  Cy('dark', 0.006, 0.006, CRIDGE - 1.75, 4, [0.1, 0.1, 0.1], tx, 1.75 + (CRIDGE - 1.75) / 2 - 0.4, tz);
-  add('paint', part(new THREE.ConeGeometry(0.2, 0.18, 16, 1, true), [0.2, 0.34, 0.3], tx, 1.75, tz));
-  add('glow', part(new THREE.SphereGeometry(0.05, 10, 8), [1, 0.85, 0.6], tx, 1.67, tz));
-  // --- living area: sofa, coffee table, floor lamp, bookshelf, window seat ---
-  const fab = [0.33, 0.42, 0.5];
-  B('fabric', 0.9, 0.42, 2.1, fab, -1.35, 0.21, -0.1);
-  B('fabric', 0.22, 0.5, 2.1, fab.map(v => v * 0.92), -0.93, 0.62, -0.1);
-  for (const s of [-1, 1]) B('fabric', 0.9, 0.58, 0.2, fab.map(v => v * 0.9), -1.35, 0.29, -0.1 + s * 1.05);
-  for (const z of [-0.55, 0.35]) B('fabric', 0.68, 0.14, 0.86, fab.map(v => v * 1.08), -1.4, 0.48, z);
-  B('fabric', 0.16, 0.36, 0.36, [0.86, 0.44, 0.32], -1.08, 0.72, -0.7, 0, 0, 0.2);
-  B('fabric', 0.16, 0.34, 0.34, [0.85, 0.7, 0.3], -1.08, 0.72, 0.55, 0, 0, 0.15);
-  B('wood', 0.62, 0.05, 1.0, [0.52, 0.36, 0.22], -2.9, 0.42, -0.1);
-  for (const [dx, dz] of [[-0.25, -0.42], [0.25, -0.42], [-0.25, 0.42], [0.25, 0.42]]) B('wood', 0.05, 0.4, 0.05, [0.45, 0.31, 0.19], -2.9 + dx, 0.2, -0.1 + dz);
-  B('fabric', 0.2, 0.04, 0.28, [0.6, 0.2, 0.2], -2.95, 0.465, 0.1); Cy('paint', 0.04, 0.035, 0.09, 10, [0.9, 0.88, 0.82], -2.8, 0.49, -0.35);
-  Cy('dark', 0.015, 0.015, 1.45, 6, [0.15, 0.15, 0.15], -1.0, 0.72, -1.55); add('paint', part(new THREE.CylinderGeometry(0.14, 0.22, 0.3, 14, 1, true), [0.9, 0.84, 0.7], -1.0, 1.5, -1.55));
-  add('glow', part(new THREE.SphereGeometry(0.045, 10, 8), [1, 0.85, 0.6], -1.0, 1.45, -1.55));
-  B('wood', 0.36, 1.95, 1.2, [0.46, 0.32, 0.2], 1.6, 0.98, -2.65);
-  for (let s = 0; s < 5; s++) { B('wood', 0.34, 0.03, 1.15, [0.42, 0.29, 0.18], 1.58, 0.2 + s * 0.42, -2.65); for (let b = 0; b < 8; b++) { const h = rand(0.2, 0.32); B('fabric', 0.24, h, rand(0.05, 0.09), pick([[0.6, 0.2, 0.18], [0.2, 0.32, 0.5], [0.3, 0.45, 0.3], [0.75, 0.62, 0.35], [0.85, 0.82, 0.75]]), 1.58, 0.22 + s * 0.42 + h / 2, -3.15 + b * 0.13); } }
-  B('wood', 2.9, 0.42, 0.48, [0.5, 0.35, 0.22], -2.95, 0.21, -CD + 0.4);
-  B('fabric', 2.85, 0.1, 0.46, [0.88, 0.83, 0.72], -2.95, 0.47, -CD + 0.4);
-  for (const x of [-4.1, -3.4, -1.9]) B('fabric', 0.36, 0.34, 0.14, pick([[0.82, 0.42, 0.3], [0.3, 0.5, 0.55], [0.86, 0.72, 0.35]]), x, 0.68, -CD + 0.24, -0.25);
-  // --- bedroom ---
-  B('wood', 1.75, 0.3, 2.2, [0.45, 0.31, 0.19], 3.4, 0.22, 2.35);
-  B('paint', 1.62, 0.2, 2.05, [0.93, 0.92, 0.88], 3.4, 0.46, 2.38);
-  B('wood', 1.8, 1.05, 0.08, [0.43, 0.3, 0.19], 3.4, 0.6, CD - 0.08);
-  for (const x of [3.0, 3.8]) B('paint', 0.62, 0.14, 0.38, [0.97, 0.96, 0.93], x, 0.62, CD - 0.34, -0.25);
-  for (const x of [2.2, 4.6]) { B('wood', 0.44, 0.55, 0.42, [0.48, 0.33, 0.21], x, 0.28, CD - 0.3); }
-  Cy('paint', 0.06, 0.08, 0.3, 10, [0.75, 0.7, 0.6], 2.2, 0.7, CD - 0.3); add('paint', part(new THREE.CylinderGeometry(0.1, 0.15, 0.2, 14, 1, true), [0.95, 0.9, 0.78], 2.2, 0.95, CD - 0.3));
-  add('glow', part(new THREE.SphereGeometry(0.035, 8, 6), [1, 0.85, 0.6], 2.2, 0.92, CD - 0.3));
-  B('wood', 0.62, 2.0, 1.25, [0.46, 0.32, 0.2], 4.66, 1.0, -2.6);
-  B('dark', 0.02, 1.8, 0.02, [0.25, 0.17, 0.1], 4.34, 1.0, -2.6);
-  Cy('paint', 0.12, 0.09, 0.22, 12, [0.75, 0.38, 0.25], 2.15, 0.11, -3.05); add('fabric', part(new THREE.SphereGeometry(0.2, 10, 8).scale(1, 1.3, 1), [0.25, 0.45, 0.2], 2.15, 0.42, -3.05));
-  // window and door frames
-  const frame = (x0, x1, y0, y1, z, axis) => {
-    const c = [0.62, 0.48, 0.32], th = 0.08, dpt = 0.36;
-    if (axis === 'x') { B('wood', x1 - x0 + 0.16, th, dpt, c, (x0 + x1) / 2, y0 - th / 2, z); B('wood', x1 - x0 + 0.16, th, dpt, c, (x0 + x1) / 2, y1 + th / 2, z); B('wood', th, y1 - y0, dpt, c, x0 - th / 2, (y0 + y1) / 2, z); B('wood', th, y1 - y0, dpt, c, x1 + th / 2, (y0 + y1) / 2, z); }
-    else { B('wood', dpt, th, x1 - x0 + 0.16, c, z, y0 - th / 2, (x0 + x1) / 2); B('wood', dpt, th, x1 - x0 + 0.16, c, z, y1 + th / 2, (x0 + x1) / 2); B('wood', dpt, y1 - y0, th, c, z, (y0 + y1) / 2, x0 - th / 2); B('wood', dpt, y1 - y0, th, c, z, (y0 + y1) / 2, x1 + th / 2); }
-  };
-  const glass = [];
-  frame(-4.45, -1.45, 0.8, 2.15, -CD, 'x'); glass.push({ cx: -2.95, cy: 1.475, z: -CD, w: 3.0, h: 1.35, axis: 'x', mull: [-3.95, -2.95, -1.95] });
-  frame(2.5, 4.3, 0.85, 2.1, -CD, 'x'); glass.push({ cx: 3.4, cy: 1.475, z: -CD, w: 1.8, h: 1.25, axis: 'x', mull: [3.4] });
-  frame(-3.7, -2.3, 1.05, 1.95, CD, 'x'); glass.push({ cx: -3.0, cy: 1.5, z: CD, w: 1.4, h: 0.9, axis: 'x', mull: [-3.0] });
-  frame(-1.2, 0.6, 0.9, 2.0, CW, 'z'); glass.push({ cx: -0.3, cy: 1.45, z: CW, w: 1.8, h: 1.1, axis: 'z', mull: [-0.3] });
-  frame(-0.7, 0.4, 0.0, 2.18, -CD, 'x');
-  // porch chairs, a lantern, a mat, string lights
-  const chair = (x, z) => {
-    B('wood', 0.62, 0.05, 0.6, [0.86, 0.84, 0.78], x, 0.38, z);
-    for (let i = 0; i < 5; i++) B('wood', 0.11, 0.85, 0.03, [0.86, 0.84, 0.78], x - 0.24 + i * 0.12, 0.72, z + 0.36, -0.42);
-    for (const s of [-1, 1]) { B('wood', 0.08, 0.04, 0.75, [0.86, 0.84, 0.78], x + s * 0.36, 0.62, z + 0.05); B('wood', 0.05, 0.62, 0.05, [0.8, 0.78, 0.72], x + s * 0.36, 0.31, z - 0.25); B('wood', 0.05, 0.42, 0.05, [0.8, 0.78, 0.72], x + s * 0.32, 0.21, z + 0.28); }
-  };
-  chair(-3.1, -4.85); chair(-1.7, -4.85);
-  B('wood', 0.4, 0.42, 0.4, [0.5, 0.35, 0.22], -2.4, 0.21, -4.6);
-  add('dark', part(new THREE.CylinderGeometry(0.07, 0.08, 0.2, 8), [0.12, 0.12, 0.12], -2.4, 0.52, -4.6)); add('glow', part(new THREE.SphereGeometry(0.045, 8, 6), [1, 0.8, 0.5], -2.4, 0.53, -4.6));
-  B('fabric', 0.9, 0.02, 0.6, [0.55, 0.42, 0.25], -0.15, 0.01, -CD - 0.45);
-  for (let i = 0; i < 16; i++) { const x = -4.7 + i * 0.63; add('glow', part(new THREE.SphereGeometry(0.035, 6, 5), [1, 0.82, 0.55], x, 1.97 - Math.sin(((i % 4) / 4) * Math.PI) * 0.08, -CPORCH + 0.32)); }
-  // ---- materials and meshes ----
   const group = new THREE.Group(); group.position.set(CABIN.x, CABIN.floor, CABIN.z); group.rotation.y = CABIN.yaw;
-  const rugTex = canvasTex(256, 192, g => {
-    g.fillStyle = '#7a3a2c'; g.fillRect(0, 0, 256, 192); g.strokeStyle = '#d9b67a'; g.lineWidth = 6; g.strokeRect(12, 12, 232, 168);
-    g.fillStyle = '#2f4a5a'; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(40 + i * 36, 96); g.lineTo(58 + i * 36, 60); g.lineTo(76 + i * 36, 96); g.lineTo(58 + i * 36, 132); g.closePath(); g.fill(); }
-    g.strokeStyle = '#e8d6a8'; g.lineWidth = 2; g.strokeRect(24, 24, 208, 144);
-  });
-  const quiltTex = canvasTex(256, 256, g => { for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.fillStyle = ['#e9e2d2', '#3d6e78', '#c8744f', '#e9e2d2', '#8aa39a'][(i * 3 + j * 2) % 5]; g.fillRect(i * 32, j * 32, 32, 32); } g.strokeStyle = 'rgba(0,0,0,0.15)'; for (let i = 0; i <= 8; i++) { g.beginPath(); g.moveTo(i * 32, 0); g.lineTo(i * 32, 256); g.moveTo(0, i * 32); g.lineTo(256, i * 32); g.stroke(); } });
-  const mats = {
-    wood: cabinMat('cabinWood', { grain: true }), dark: cabinMat('cabinDark', { rough: 0.7 }), stone: cabinMat('cabinStone', { rough: 0.95 }),
-    fabric: cabinMat('cabinFabric', { rough: 0.95 }), paint: cabinMat('cabinPaint', { rough: 0.6 }), metal: cabinMat('cabinMetal', { rough: 0.3, metal: 0.6, env: true }),
-    roof: cabinMat('cabinRoof', { rough: 0.42, metal: 0.45, side: THREE.DoubleSide, fNormal: '{ vec3 nW = inverseTransformDirection(normal, viewMatrix); if (nW.y < -0.3 || !gl_FrontFacing) { diffuseColor.rgb = vec3(0.4, 0.28, 0.17) * (0.82 + 0.3 * texture2D(uNoiseTex, vec2(vWPos.x * 0.3, (vWPos.z + vWPos.y) * 2.5)).a); metalnessFactor = 0.0; roughnessFactor = 0.8; } }' }),
-  };
-  CABIN.mats = mats;
-  for (const [k, list] of Object.entries(G)) {
-    if (!list.length || k === 'glow') continue;
-    const m = new THREE.Mesh(mergeGeos(list.map(p => { const q = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color', 'uv']) q.setAttribute(n, p.attributes[n] || new THREE.Float32BufferAttribute(new Float32Array(p.attributes.position.count * (n === 'uv' ? 2 : 3)), n === 'uv' ? 2 : 3)); return q; })), mats[k]);
-    m.castShadow = true; m.receiveShadow = true; group.add(m);
-  }
-  const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0x333333 });
-  const glowMesh = new THREE.Mesh(mergeGeos(G.glow.map(p => { const q = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color', 'uv']) q.setAttribute(n, p.attributes[n]); return q; })), glowMat);
-  group.add(glowMesh); CABIN.glow = glowMat;
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.9).rotateX(-Math.PI / 2), cabinMatMap('rug', rugTex)); rug.position.set(-2.85, 0.012, -0.1); rug.receiveShadow = true; group.add(rug);
-  const quilt = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 1.6), cabinMatMap('quilt', quiltTex)); quilt.position.set(3.4, 0.6, 1.95); quilt.castShadow = quilt.receiveShadow = true; group.add(quilt);
-  // window glass with rain running down it
-  const glassMat = makeWindowGlass(); CABIN.glassMat = glassMat;
-  CABIN.openables = [];
-  const sashCol = [0.6, 0.46, 0.3];
-  // every window is a pair of casements hinged at the sides that swing out
-  for (const g of glass) {
-    const sw = g.w / 2, n = g.axis === 'x' ? new THREE.Vector3(0, 0, Math.sign(g.z)) : new THREE.Vector3(1, 0, 0);
-    const win = { kind: 'window', open: false, a: 0, sashes: [] };
-    for (const side of [-1, 1]) {
-      const sash = new THREE.Group();
-      const pg = new THREE.PlaneGeometry(sw, g.h), uvA = pg.attributes.uv;
-      for (let i = 0; i < uvA.count; i++) uvA.setXY(i, uvA.getX(i) * sw + (side > 0 ? sw : 0), uvA.getY(i) * g.h);
-      pg.translate(sw / 2, 0, 0);
-      const pane = new THREE.Mesh(pg, glassMat); pane.renderOrder = 8; sash.add(pane);
-      const bars = [bx(sw, 0.05, 0.05, sashCol, sw / 2, g.h / 2 - 0.025, 0), bx(sw, 0.05, 0.05, sashCol, sw / 2, -g.h / 2 + 0.025, 0), bx(0.05, g.h, 0.05, sashCol, 0.025, 0, 0), bx(0.05, g.h, 0.05, sashCol, sw - 0.025, 0, 0)];
-      if (g.mull.length > 1) bars.push(bx(0.04, g.h, 0.04, sashCol, sw / 2, 0, 0));
-      bars.push(bx(sw, 0.03, 0.03, sashCol, sw / 2, 0.02 * side, 0));
-      const bm = new THREE.Mesh(mergeGeos(bars.map(p => { const q = new THREE.BufferGeometry(); for (const nm of ['position', 'normal', 'color', 'uv']) q.setAttribute(nm, p.attributes[nm]); return q; })), mats.wood);
-      bm.castShadow = true; sash.add(bm);
-      // hinge at the outer edge of each half; base rotation points the sash toward the middle
-      const hingeAlong = side < 0 ? -g.w / 2 : g.w / 2;
-      if (g.axis === 'x') { sash.position.set(g.cx + hingeAlong, g.cy, g.z); sash.rotation.y = side < 0 ? 0 : Math.PI; }
-      else { sash.position.set(g.z, g.cy, g.cx + hingeAlong); sash.rotation.y = side < 0 ? -Math.PI / 2 : Math.PI / 2; }
-      // open whichever way swings the free end outward
-      const base = sash.rotation.y, end = th => new THREE.Vector3(Math.cos(base + th), 0, -Math.sin(base + th));
-      const sign = end(1.2).dot(n) > end(-1.2).dot(n) ? 1 : -1;
-      win.sashes.push({ g: sash, base, sign });
-      group.add(sash);
-    }
-    const cW = g.axis === 'x' ? cabinToWorld(g.cx, g.cy, g.z) : cabinToWorld(g.z, g.cy, g.cx);
-    const along = g.axis === 'x' ? new THREE.Vector3(Math.cos(CABIN.yaw), 0, -Math.sin(CABIN.yaw)) : new THREE.Vector3(Math.sin(CABIN.yaw), 0, Math.cos(CABIN.yaw));
-    const nW = new THREE.Vector3(n.x, 0, n.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), CABIN.yaw);
-    win.it = { x: cW.x, z: cW.z, y: CABIN.floor, r: 0, label: 'Open the window', short: 'Open', kind: 'window', action: true, cabin: true, open: win,
-      aim: { c: new THREE.Vector3(cW.x, cW.y, cW.z), n: nW, a: along, hw: g.w / 2, hh: g.h / 2 } };
-    INTERACT.push(win.it);
-    CABIN.openables.push(win);
-  }
-  // the front door, hinged on its right-hand side, opening inward
-  {
-    const dg = prep(new THREE.BoxGeometry(1.06, 2.14, 0.05), [0.42, 0.28, 0.17], {}, 0.05); dg.translate(-0.53, 0, 0);
-    const parts = [dg];
-    for (const y of [-0.6, 0.0, 0.6]) parts.push(bx(1.0, 0.1, 0.07, [0.36, 0.24, 0.15], -0.53, y, 0));
-    parts.push(bx(0.08, 1.9, 0.07, [0.36, 0.24, 0.15], -0.53, 0, 0, 0, 0, 0.53));
-    const knob = cy(0.03, 0.03, 0.08, 8, [0.15, 0.13, 0.1], -0.95, 0, 0.05, Math.PI / 2); parts.push(knob);
-    const dm = new THREE.Mesh(mergeGeos(parts.map(p => { const q = new THREE.BufferGeometry(); for (const nm of ['position', 'normal', 'color', 'uv']) q.setAttribute(nm, p.attributes[nm]); return q; })), mats.wood);
-    dm.castShadow = dm.receiveShadow = true;
-    const hinge = new THREE.Group(); hinge.position.set(0.4, 1.08, -CD + 0.05); hinge.add(dm); group.add(hinge);
-    const door = { kind: 'door', open: true, a: 1, hinge };
-    const cW = cabinToWorld(-0.15, 1.09, -CD);
-    door.it = { x: cW.x, z: cW.z, y: CABIN.floor, r: 0, label: 'Close the door', short: 'Close', kind: 'door', action: true, cabin: true, open: door,
-      aim: { c: new THREE.Vector3(cW.x, cW.y, cW.z), n: new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), CABIN.yaw), a: new THREE.Vector3(Math.cos(CABIN.yaw), 0, -Math.sin(CABIN.yaw)), hw: 0.62, hh: 1.1 } };
-    INTERACT.push(door.it);
-    CABIN.openables.push(door); CABIN.door = door;
-  }
-  // ceiling fan, fire
-  const fan = new THREE.Group(); fan.position.set(-1.8, CWALL - 0.12, -0.1);
-  fan.add(new THREE.Mesh(prep(new THREE.CylinderGeometry(0.09, 0.11, 0.12, 12), [0.25, 0.2, 0.15]), mats.dark));
-  fan.add(new THREE.Mesh(prep(new THREE.CylinderGeometry(0.012, 0.012, CRIDGE - CWALL + 0.2, 6).translate(0, (CRIDGE - CWALL + 0.2) / 2, 0), [0.15, 0.12, 0.1]), mats.dark));
-  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(prep(new THREE.BoxGeometry(0.58, 0.012, 0.13).translate(0.38, -0.04, 0), [0.42, 0.3, 0.19]), mats.wood); b.rotation.y = i * Math.PI / 2; b.rotation.x = 0.08; fan.add(b); }
-  group.add(fan); CABIN.fan = fan;
-  CABIN.flames = makeFlames(); CABIN.flames.position.set(-CW + 0.38, 0.08, 0); group.add(CABIN.flames);
   scene.add(group); group.updateMatrixWorld(true);
   CABIN.group = group;
   CABIN.uniforms.uCabinInv.value.copy(group.matrixWorld).invert();
-  // collisions: outer walls (gap at the door), partition, furniture, under the floor
-  const wallBox = (x0, x1, z0, z1, y1 = CRIDGE, y0 = -0.2) => { const c = cabinToWorld((x0 + x1) / 2, 0, (z0 + z1) / 2); WALLS.push({ x: c.x, z: c.z, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, rot: CABIN.yaw, y0: CABIN.floor + y0, y1: CABIN.floor + y1 }); };
-  wallBox(-CW - 0.15, -0.7, -CD - 0.15, -CD + 0.15); wallBox(0.4, CW + 0.15, -CD - 0.15, -CD + 0.15);
-  { const c = cabinToWorld(-0.15, 0, -CD); CABIN.doorWall = { x: c.x, z: c.z, hx: 0.56, hz: 0.12, rot: CABIN.yaw, y0: CABIN.floor - 0.2, y1: CABIN.floor + 2.3 }; }
-  wallBox(-CW - 0.15, -1.15, CD - 0.15, CD + 0.15); wallBox(-0.15, CW + 0.15, CD - 0.15, CD + 0.15); wallBox(-CW - 0.15, -CW + 0.15, -CD, CD);
-  wallBox(-1.15, -0.15, CD - 0.15, CD + 0.15, CRIDGE, 2.18); wallBox(CW - 0.15, CW + 0.15, -CD, CD);
-  wallBox(-CW - 1.05, -CW - 0.05, -0.5, 0.5, CRIDGE + 1);
-  wallBox(1.76, 1.84, -CD, -0.55); wallBox(1.76, 1.84, 0.55, CD);
-  wallBox(-4.75, -1.35, CD - 0.65, CD, 0.95); wallBox(tx - 0.6, tx + 0.6, tz - 0.42, tz + 0.42, 0.8); wallBox(-1.8, -0.85, -1.2, 1.0, 0.7);
-  wallBox(-3.2, -2.6, -0.6, 0.4, 0.45); wallBox(1.42, 1.78, -3.25, -2.05, 1.95); wallBox(-4.4, -1.5, -CD, -CD + 0.65, 0.5);
-  wallBox(2.5, 4.3, 1.25, CD, 0.65); wallBox(1.95, 2.45, CD - 0.55, CD, 0.55); wallBox(4.35, 4.9, CD - 0.55, CD, 0.55); wallBox(4.33, CW, -3.25, -1.95, 2.0);
-  wallBox(-CW + 0.02, -CW + 0.6, -0.85, 0.85, 1.4);
-  wallBox(-CW - 0.1, CW + 0.1, -CPORCH, CD, -0.05, -4);
-  for (const [x, z] of [[-3.1, -4.85], [-1.7, -4.85], [-2.4, -4.6]]) wallBox(x - 0.33, x + 0.33, z - 0.3, z + 0.4, 0.45);
-  const fl = cabinToWorld(0, 0, (CD - CPORCH) / 2);
-  PLATFORMS.push({ x: fl.x, z: fl.z, hx: CW, hz: (CD + CPORCH) / 2, rot: CABIN.yaw, top: CABIN.floor, wood: true, cabin: true });
-  // places to sit, a bed to sleep in, a kettle, the fire
-  const seat = (label, short, x, z, eyeX, eyeY, eyeZ, yawLocal, pitch, kind, extra = {}) => {
-    const p = cabinToWorld(x, 0, z), e = cabinToWorld(eyeX, eyeY, eyeZ);
-    INTERACT.push({ x: p.x, z: p.z, y: CABIN.floor, r: 1.6, label, short, eye: new THREE.Vector3(e.x, e.y, e.z), yaw: CABIN.yaw + yawLocal, pitch, kind, cabin: true, ...extra });
+  CABIN.mats = {
+    wood: cabinMat('cabinWood', { grain: true }), dark: cabinMat('cabinDark', { rough: 0.7 }), stone: cabinMat('cabinStone', { rough: 0.95 }),
+    fabric: cabinMat('cabinFabric', { rough: 0.95 }), paint: cabinMat('cabinPaint', { rough: 0.6 }), roof: cabinMat('cabinRoof', { rough: 0.42, metal: 0.45, side: THREE.DoubleSide }),
   };
-  seat('Sit on the window seat', 'Sit', -2.95, -CD + 0.9, -2.95, 1.35, -CD + 0.5, 0, 0.02, 'bench');
-  seat('Sit on the sofa', 'Sit', -2.2, -0.1, -1.4, 1.2, -0.1, Math.PI / 2, -0.1, 'sofa');
-  seat('Sit at the table', 'Sit', tx - 0.82, tz - 0.6, tx - 0.82, 1.22, tz, -Math.PI / 2, -0.15, 'chair');
-  seat('Sit on the porch', 'Sit', -3.1, -4.4, -3.1, 1.25, -4.75, 0, -0.02, 'chair');
-  seat('Sit on the porch', 'Sit', -1.7, -4.4, -1.7, 1.25, -4.75, 0, -0.02, 'chair');
-  seat('Go to sleep', 'Sleep', 3.4, 0.9, 3.4, 0.98, 2.95, 0, 0.06, 'bed', { bed: true, standLabel: 'Get up' });
-  const k = cabinToWorld(-1.75, 0, CD - 0.9); INTERACT.push({ x: k.x, z: k.z, y: CABIN.floor, r: 1.5, label: 'Put the kettle on', short: 'Tea', kind: 'kettle', action: true, cabin: true });
-  const f = cabinToWorld(-CW + 1.4, 0, 0); INTERACT.push({ x: f.x, z: f.z, y: CABIN.floor, r: 1.7, label: 'Let the fire burn down', short: 'Fire', kind: 'fire', action: true, cabin: true });
-  CABIN.lampPos = [cabinToWorld(tx, 1.62, tz), cabinToWorld(-1.0, 1.4, -1.55), cabinToWorld(2.2, 0.95, CD - 0.3), cabinToWorld(-CW + 0.45, 0.45, 0)];
+  const PATCH = { key: 'cabin', uniforms: CABIN.uniforms, fHead: CABIN_HEAD, fLight: CABIN_LIGHT, onShader: cabinShader };
+  const shell = assetHas('cabin') ? assetModel('cabin', { patch: PATCH, materials: { window_glass: CABIN.glassMat = makeWindowGlass(THREE.FrontSide) } }) : null;
+  const inner = shell && assetHas('cabin_interior') ? assetModel('cabin_interior', { patch: PATCH }) : null;
+  const sm = shell && assetMeta('cabin').meta, im = inner && assetMeta('cabin_interior').meta;
+  const L = { ...CABIN_PLAN, ...(sm || {}) };
+  if (im && im.boxes) L.boxes = im.boxes;
+  const A = (model, name, fb) => { const a = model && assetAnchor(model.userData.asset, name); return a ? a.rest.position.toArray() : fb; };
+  const AD = (model, name) => { const a = model && assetAnchor(model.userData.asset, name); return a ? a.data : null; };
+  // the stairs reach from the porch down to the sand wherever it lies
+  const fw = cabinToWorld(0, 0, -CPORCH - 1.2), drop = Math.max(0.5, CABIN.floor - groundHeight(fw.x, fw.z));
+  const st = L.stairs, nSt = st.n, rise = drop / nSt, run = st.run, SW = st.hw ?? 1.25;
+  CABIN.openables = [];
+  if (shell) {
+    group.add(shell); CABIN.model = shell;
+    if (inner) { group.add(inner); CABIN.interior = inner; }
+    const sn = shell.userData.nodes.stairs; if (sn) sn.scale.y = drop / st.drop;
+    // the lamps' bulbs and the lanterns: their glow follows the lights
+    for (const [model, mat] of [[shell, 'cabin_bulb'], [inner, 'cabin_lamp']]) {
+      const m = model && assetMaterial(model.userData.asset, mat, { patch: PATCH });
+      if (m && m.emissive) CABIN.bulbs.push({ m, base: m.emissive.clone() });
+    }
+    for (const w of L.windows) CABIN.openables.push(cabinWindow(w, w.sashes.map(s => ({ set: e => assetPose(shell, s.name, 0, s.sign * e * 1.25, 0), node: shell.userData.nodes[s.name] }))));
+    const dn = shell.userData.nodes.door, d = L.door;
+    CABIN.door = cabinDoor(d, e => assetPose(shell, 'door', 0, d.sign * e * d.open, 0), dn);
+  } else buildCabinFallback(group, L, drop);
+  CABIN.openables.push(CABIN.door);
+  // the fire in the hearth, and the glow it throws into the room
+  CABIN.flames = makeFlames(); CABIN.flames.position.fromArray(A(shell, 'fire', L.fire)); group.add(CABIN.flames);
+  CABIN.fireAt = A(shell, 'fire', L.fire);
+  // steps down to the sand, and stepping stones on toward the beach
+  for (let s = 1; s < nSt; s++) {
+    const w = cabinToWorld(0, 0, -CPORCH - (s - 0.5) * run);
+    PLATFORMS.push({ x: w.x, z: w.z, hx: SW, hz: run / 2 + 0.01, rot: CABIN.yaw, top: CABIN.floor - s * rise, wood: true, cabin: true });
+  }
+  cabinStones(group, -CPORCH - (nSt - 0.6) * run);
+  // collisions: outer walls (a gap at the door), chimney and hearth, partition, furniture, porch, under the floor
+  const wallBox = (x0, x1, z0, z1, y1 = CROOF, y0 = -0.2) => { const c = cabinToWorld((x0 + x1) / 2, 0, (z0 + z1) / 2); WALLS.push({ x: c.x, z: c.z, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2, rot: CABIN.yaw, y0: CABIN.floor + y0, y1: CABIN.floor + y1 }); };
+  const [d0, d1] = L.door.rect;
+  wallBox(-CW - 0.17, d0, -CD - 0.17, -CD + 0.15); wallBox(d1, CW + 0.17, -CD - 0.17, -CD + 0.15);
+  { const c = cabinToWorld((d0 + d1) / 2, 0, -CD); CABIN.doorWall = { x: c.x, z: c.z, hx: (d1 - d0) / 2 + 0.02, hz: 0.12, rot: CABIN.yaw, y0: CABIN.floor - 0.2, y1: CABIN.floor + 2.3 }; }
+  wallBox(-CW - 0.17, -1.15, CD - 0.15, CD + 0.17); wallBox(-0.15, CW + 0.17, CD - 0.15, CD + 0.17); wallBox(-1.15, -0.15, CD - 0.15, CD + 0.17, CROOF, 2.18);
+  wallBox(-CW - 0.17, -CW + 0.15, -CD, CD); wallBox(CW - 0.15, CW + 0.17, -CD, CD);
+  for (const b of [L.chimney, L.breast, L.woodpile]) wallBox(b[0], b[1], b[2], b[3], Math.max(b[4], 1.2), b === L.woodpile ? -2 : -0.2);
+  { const h = L.hearth, c = cabinToWorld((h[0] + h[1]) / 2, 0, (h[2] + h[3]) / 2); PLATFORMS.push({ x: c.x, z: c.z, hx: (h[1] - h[0]) / 2, hz: (h[3] - h[2]) / 2, rot: CABIN.yaw, top: CABIN.floor + h[4], cabin: true }); }
+  wallBox(1.74, 1.86, -CD, -0.55); wallBox(1.74, 1.86, 0.55, CD);
+  for (const b of L.boxes) wallBox(b[0], b[1], b[2], b[3], b[4]);
+  wallBox(-CW - 0.1, CW + 0.1, -CPORCH, CD, -0.05, -4);
+  for (const [x, z] of [...L.chairs, L.table]) wallBox(x - 0.33, x + 0.33, z - 0.3, z + 0.4, 0.45);
+  { const [px, pz] = L.porch_posts, ex = px[px.length - 1];
+    wallBox(-ex - 0.06, px[1] + 0.06, pz - 0.06, pz + 0.06, 1.0); wallBox(px[2] - 0.06, ex + 0.06, pz - 0.06, pz + 0.06, 1.0);
+    for (const s of [-1, 1]) wallBox(s * ex - 0.06, s * ex + 0.06, pz, -CD, 1.0); }
+  { const c = cabinToWorld(0, 0, (CD - CPORCH) / 2); PLATFORMS.push({ x: c.x, z: c.z, hx: CW, hz: (CD + CPORCH) / 2, rot: CABIN.yaw, top: CABIN.floor, wood: true, cabin: true }); }
+  // places to sit, a bed to sleep in, a kettle, the fire
+  const seat = (label, short, name, kind, extra = {}) => {
+    const fb = L.seats[name], data = AD(inner, 'seat_' + name) || AD(inner, name) || fb;
+    const eye = A(inner, name === 'bed' ? 'bed' : 'seat_' + name, fb.eye), at = data.at || fb.at;
+    const p = cabinToWorld(at[0], 0, at[1]), e = cabinToWorld(eye[0], eye[1], eye[2]);
+    INTERACT.push({ x: p.x, z: p.z, y: CABIN.floor, r: 1.6, label, short, eye: new THREE.Vector3(e.x, e.y, e.z), yaw: CABIN.yaw + (data.yaw ?? fb.yaw), pitch: data.pitch ?? fb.pitch, kind, cabin: true, ...extra });
+  };
+  seat('Sit on the window seat', 'Sit', 'window', 'bench');
+  seat('Sit on the sofa', 'Sit', 'sofa', 'sofa');
+  seat('Sit at the table', 'Sit', 'table', 'chair');
+  for (const [i, [x, z]] of L.chairs.entries()) {
+    const eye = A(shell, 'seat_porch_' + (i + 1), [x, 1.2, z + 0.05]), p = cabinToWorld(x, 0, z + 0.45), e = cabinToWorld(eye[0], eye[1] + 0.05, eye[2]);
+    INTERACT.push({ x: p.x, z: p.z, y: CABIN.floor, r: 1.6, label: 'Sit on the porch', short: 'Sit', eye: new THREE.Vector3(e.x, e.y, e.z), yaw: CABIN.yaw, pitch: -0.02, kind: 'chair', cabin: true });
+  }
+  seat('Go to sleep', 'Sleep', 'bed', 'bed', { bed: true, standLabel: 'Get up' });
+  const kp = A(inner, 'kettle_prompt', [L.kettlePrompt[0], 0, L.kettlePrompt[1]]), k = cabinToWorld(kp[0], 0, kp[2]);
+  INTERACT.push({ x: k.x, z: k.z, y: CABIN.floor, r: 1.5, label: 'Put the kettle on', short: 'Tea', kind: 'kettle', action: true, cabin: true });
+  const fa = CABIN.fireAt, f = cabinToWorld(fa[0] + 1.6, 0, fa[2]);
+  INTERACT.push({ x: f.x, z: f.z, y: CABIN.floor, r: 1.7, label: 'Let the fire burn down', short: 'Fire', kind: 'fire', action: true, cabin: true });
+  { const kt = A(inner, 'kettle', L.kettle); CABIN.kettle = { x: kt[0], y: kt[1], z: kt[2] }; }
+  const lp = ['lamp_table', 'lamp_floor', 'lamp_bed'].map((n, i) => A(inner, n, L.lamps[i]));
+  CABIN.lampPos = [...lp, A(shell, 'fire_light', L.fireLight)].map(p => cabinToWorld(p[0], p[1], p[2]));
+  CABIN.center = cabinToWorld(0, 1.5, -1);
+  // where the rain runs off the roof: the gutters, the gable ends and the downpipes (for 82-weather)
+  CABIN.eaves = { back: L.eave_back || [CD + 0.62, 2.62], porch: L.eave_porch || [-CPEAVE, 2.27], gable: (L.gable_x || CW + 0.55) + 0.02,
+    spouts: L.spouts || [[CW + 0.32, 0.05, CD + 0.57], [-CW - 0.3, -0.95, -CPORCH + 0.7]] };
 }
-function cabinMatMap(key, map) {
-  const m = new THREE.MeshStandardMaterial({ map, roughness: 0.95 });
-  return patch(m, { key: 'cabin-' + key, uniforms: CABIN.uniforms, fHead: CABIN_HEAD, fLight: CABIN_LIGHT, onShader: cabinShader });
+// a window: two casements that swing out; sashes are { set(e) } with e from 0 (shut) to 1 (open)
+function cabinWindow(w, sashes) {
+  const [a0, a1, y0, y1] = w.rect, cy = (y0 + y1) / 2, ca = (a0 + a1) / 2;
+  const side = w.wall !== 'front' && w.wall !== 'back';
+  const lc = side ? [w.wall === 'right' ? CW : -CW, cy, ca] : [ca, cy, w.wall === 'front' ? -CD : CD];
+  const n = side ? cabinDir(w.wall === 'right' ? 1 : -1, 0) : cabinDir(0, w.wall === 'front' ? -1 : 1), along = side ? cabinDir(0, 1) : cabinDir(1, 0);
+  const c = cabinToWorld(lc[0], lc[1], lc[2]);
+  const win = { kind: 'window', open: false, a: 0, sashes, node: sashes[0].node };
+  win.it = { x: c.x, z: c.z, y: CABIN.floor, r: 0, label: 'Open the window', short: 'Open', kind: 'window', action: true, cabin: true, open: win,
+    aim: { c: new THREE.Vector3(c.x, c.y, c.z), n, a: along, hw: (a1 - a0) / 2, hh: (y1 - y0) / 2 } };
+  INTERACT.push(win.it);
+  return win;
 }
-function makeWindowGlass() {
+function cabinDoor(d, set, node) {
+  const [d0, d1, , h] = d.rect, c = cabinToWorld((d0 + d1) / 2, h / 2, -CD);
+  const door = { kind: 'door', open: true, a: 1, set, node };
+  door.it = { x: c.x, z: c.z, y: CABIN.floor, r: 0, label: 'Close the door', short: 'Close', kind: 'door', action: true, cabin: true, open: door,
+    aim: { c: new THREE.Vector3(c.x, c.y, c.z), n: cabinDir(0, -1), a: cabinDir(1, 0), hw: (d1 - d0) / 2 + 0.07, hh: h / 2 } };
+  INTERACT.push(door.it);
+  return door;
+}
+// flat stones laid from the foot of the stairs toward the beach
+function cabinStones(group, zb) {
+  const g0 = assetGeometry('cabin_bits', { node: 'stone' }), mat = g0 && assetMaterial('cabin_bits', 'fieldstone', { patch: { key: 'cabin', uniforms: CABIN.uniforms, fHead: CABIN_HEAD, fLight: CABIN_LIGHT, onShader: cabinShader } });
+  const list = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion();
+  for (let k = 0; k < 7; k++) {
+    const z = zb - 1.0 - k * 0.95, x = Math.sin(k * 1.3) * 0.35, w = cabinToWorld(x, 0, z), gy = groundHeight(w.x, w.z) - CABIN.floor;
+    const s = 0.9 + 0.25 * Math.abs(Math.sin(k * 2.7));
+    if (g0) { M.compose(new THREE.Vector3(x, gy - 0.07, z), Q.setFromAxisAngle(_cabY, k * 1.9), new THREE.Vector3(s, 1, s)); list.push(g0.clone().applyMatrix4(M)); }
+    else list.push(cy(0.36 * s, 0.4 * s, 0.12, 9, [0.52, 0.5, 0.46].map(v => v * rand(0.85, 1.1)), x, gy + 0.03, z));
+  }
+  const m = new THREE.Mesh(g0 ? cabinMergeIndexed(list) : mergeGeos(list.map(p => { const q = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color']) q.setAttribute(n, p.attributes[n]); return q; })), g0 ? mat : CABIN.mats.stone);
+  m.receiveShadow = true; group.add(m);
+}
+// copies of one indexed asset geometry joined into one (keeps each attribute's type and normalisation, which
+// the asset's packed occlusion/roughness/metalness channels need)
+function cabinMergeIndexed(list) {
+  const out = new THREE.BufferGeometry(), g0 = list[0];
+  for (const [name, a0] of Object.entries(g0.attributes)) {
+    const arr = new a0.array.constructor(a0.array.length * list.length);
+    list.forEach((g, i) => arr.set(g.attributes[name].array, i * a0.array.length));
+    out.setAttribute(name, new THREE.BufferAttribute(arr, a0.itemSize, a0.normalized));
+  }
+  const n = g0.index.count, nv = g0.attributes.position.count, idx = new Uint32Array(n * list.length);
+  list.forEach((g, i) => { for (let k = 0; k < n; k++) idx[i * n + k] = g.index.array[k] + i * nv; });
+  out.setIndex(new THREE.BufferAttribute(idx, 1));
+  out.computeBoundingSphere();
+  return out;
+}
+// ---- without the asset pack: a plain cabin of logs and boards with the same doors, windows and rooms ----
+function buildCabinFallback(group, L, drop) {
+  const G = { wood: [], dark: [], stone: [], fabric: [], paint: [], roof: [] };
+  const add = (k, g) => G[k].push(g);
+  const B = (k, w, h, d, c, x, y, z, rx, ry, rz) => add(k, bx(w, h, d, c, x, y, z, rx, ry, rz));
+  const LOG = [0.3, 0.19, 0.11], r = 0.15;
+  const holes = wall => L.windows.filter(w => w.wall === wall).map(w => ({ a: w.rect[0], b: w.rect[1], y0: w.rect[2], y1: w.rect[3] }));
+  const front = [...holes('front'), { a: L.door.rect[0], b: L.door.rect[1], y0: -1, y1: 2.18 }], back = [...holes('back'), { a: -1.15, b: -0.15, y0: -1, y1: 2.18 }];
+  for (let k = 0; k < 10; k++) {
+    const yF = 0.15 + k * 0.28, yS = 0.29 + k * 0.28;
+    if (yF < CWALL) for (const [z, hs] of [[-CD, front], [CD, back]]) for (const [a, b] of cutSpans(-CW - 0.32, CW + 0.32, hs, yF, r)) if (b - a > 0.12) { const g = logGeo(b - a, r, LOG); g.rotateZ(Math.PI / 2); g.translate((a + b) / 2, yF, z); add('wood', g); }
+    if (yS < CWALL) for (const [x, hs] of [[-CW, []], [CW, holes('right')]]) for (const [a, b] of cutSpans(-CD - 0.32, CD + 0.32, hs, yS, r)) if (b - a > 0.12) { const g = logGeo(b - a, r, LOG); g.rotateX(Math.PI / 2); g.translate(x, yS, (a + b) / 2); add('wood', g); }
+  }
+  const roofY = z => CROOF + 0.05 - CSLOPE * Math.abs(z);
+  for (const x of [-CW, CW]) for (let z = -CD + 0.1; z < CD; z += 0.21) { const h = roofY(z) - CWALL; if (h > 0.05) B('wood', 0.06, h, 0.2, [0.34, 0.23, 0.14], x, CWALL + h / 2, z); }
+  for (let z = -CD + 0.1; z < CD - 0.05; z += 0.17) { const top = Math.abs(z) < 0.55 ? 2.12 : 0; B('wood', 0.07, CWALL - top, 0.16, [0.4, 0.29, 0.19], 1.8, top + (CWALL - top) / 2, z); }
+  for (let x = -CW + 0.09; x < CW; x += 0.18) B('wood', 0.17, 0.06, CD + CPORCH, [0.36, 0.245, 0.15].map(v => v * rand(0.85, 1.1)), x, -0.03, (CD - CPORCH) / 2);
+  B('stone', 2 * CW + 0.3, 1.3, 2 * CD + 0.3, [0.45, 0.43, 0.4], 0, -0.71, 0);
+  const ang = Math.atan(CSLOPE);
+  for (const sd of [-1, 1]) { const len = (CD + 0.62) / Math.cos(ang); B('roof', 2 * CW + 1.1, 0.08, len, [0.18, 0.3, 0.24], 0, CROOF + 0.3 - CSLOPE * (CD + 0.62) / 2, sd * (CD + 0.62) / 2, sd * ang); }
+  B('roof', 2 * CW + 0.8, 0.06, CPEAVE - CD, [0.18, 0.3, 0.24], 0, 2.7 - 0.2 * (CPEAVE - CD) / 2, -(CD + CPEAVE) / 2, -Math.atan(0.2));
+  const [px, pz] = L.porch_posts;
+  for (const x of px) add('wood', cy(0.09, 0.1, 2.5, 8, [0.45, 0.32, 0.21], x, 1.25, pz));
+  for (const s of [-1, 1]) { B('wood', 0.07, 0.07, CW - 1.6, [0.55, 0.41, 0.27], s * (CW + 1.6) / 2, 0.95, pz); B('wood', 0.07, 0.07, -CD - pz, [0.55, 0.41, 0.27], s * px[3], 0.95, (pz - CD) / 2); }
+  { const [c0, c1, z0, z1, top] = L.chimney; B('stone', c1 - c0, top + 1.3, z1 - z0, [0.45, 0.43, 0.4], (c0 + c1) / 2, (top - 1.3) / 2, (z0 + z1) / 2); }
+  { const b = L.breast; B('stone', b[1] - b[0], b[4], b[3] - b[2], [0.42, 0.4, 0.37], (b[0] + b[1]) / 2, b[4] / 2, 0); B('dark', 0.1, 0.8, 0.9, [0.06, 0.05, 0.04], b[1] + 0.02, 0.57, 0); }
+  const rise = drop / L.stairs.n, run = L.stairs.run, SW = L.stairs.hw;
+  for (let s = 1; s < L.stairs.n; s++) B('wood', 2 * SW, 0.055, run + 0.05, [0.56, 0.42, 0.28], 0, -s * rise - 0.027, -CPORCH - (s - 0.5) * run);
+  for (const b of L.boxes) B(b[4] > 1.5 ? 'wood' : 'fabric', b[1] - b[0], b[4], b[3] - b[2], [0.45, 0.36, 0.3].map(v => v * rand(0.8, 1.2)), (b[0] + b[1]) / 2, b[4] / 2, (b[2] + b[3]) / 2);
+  for (const [k, list] of Object.entries(G)) {
+    if (!list.length) continue;
+    const m = new THREE.Mesh(mergeGeos(list.map(p => { const q = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color']) q.setAttribute(n, p.attributes[n]); return q; })), CABIN.mats[k]);
+    m.castShadow = m.receiveShadow = true; group.add(m);
+  }
+  // lamps: small glowing bulbs
+  const glow = new THREE.MeshStandardMaterial({ color: 0xfff1d8, emissive: 0xffb35c, emissiveIntensity: 1 }); CABIN.bulbs.push({ m: glow, base: new THREE.Color(0xffb35c).multiplyScalar(0.4) });
+  for (const p of L.lamps) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), glow); b.position.fromArray(p); group.add(b); }
+  // windows: two casements each, hinged at the outer edges
+  CABIN.glassMat = makeWindowGlass(THREE.DoubleSide);
+  const sashCol = [0.6, 0.46, 0.3];
+  for (const w of L.windows) {
+    const [a0, a1, y0, y1] = w.rect, sw = (a1 - a0) / 2, h = y1 - y0, side = w.wall === 'right' || w.wall === 'left';
+    const out = side ? (w.wall === 'right' ? 1 : -1) : (w.wall === 'front' ? -1 : 1), wallAt = side ? out * CW : out * CD;
+    const sashes = [];
+    for (const k of [-1, 1]) {
+      const sash = new THREE.Group(), pane = new THREE.Mesh(new THREE.PlaneGeometry(sw, h).translate(sw / 2, 0, 0), CABIN.glassMat);
+      pane.renderOrder = 8; sash.add(pane);
+      const bars = [bx(sw, 0.05, 0.05, sashCol, sw / 2, h / 2 - 0.025, 0), bx(sw, 0.05, 0.05, sashCol, sw / 2, -h / 2 + 0.025, 0), bx(0.05, h, 0.05, sashCol, 0.025, 0, 0), bx(0.05, h, 0.05, sashCol, sw - 0.025, 0, 0)];
+      const bm = new THREE.Mesh(mergeGeos(bars.map(p => { const q = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'color']) q.setAttribute(n, p.attributes[n]); return q; })), CABIN.mats.wood);
+      sash.add(bm);
+      const hingeAt = k < 0 ? a0 : a1;
+      // the sash runs from its hinge toward the middle of the window
+      const base = side ? (k < 0 ? -Math.PI / 2 : Math.PI / 2) : (k < 0 ? 0 : Math.PI);
+      if (side) sash.position.set(wallAt, (y0 + y1) / 2, hingeAt); else sash.position.set(hingeAt, (y0 + y1) / 2, wallAt);
+      const nx = side ? out : 0, nz = side ? 0 : out, end = t => Math.cos(base + t) * nx - Math.sin(base + t) * nz;
+      const sign = end(1.2) > end(-1.2) ? 1 : -1;
+      sash.rotation.y = base; group.add(sash);
+      sashes.push({ set: e => { sash.rotation.y = base + sign * e * 1.25; }, node: sash });
+    }
+    CABIN.openables.push(cabinWindow(w, sashes));
+  }
+  // the front door: red planks, hinged on the right, opening out onto the porch
+  const [d0, d1, , dh] = L.door.rect;
+  const dg = bx(d1 - d0 - 0.04, dh - 0.04, 0.05, [0.48, 0.17, 0.12], -(d1 - d0) / 2, 0, 0);
+  const dm = new THREE.Mesh(dg, CABIN.mats.paint); dm.castShadow = dm.receiveShadow = true;
+  const hinge = new THREE.Group(); hinge.position.set(d1 - 0.03, dh / 2, -CD - 0.12); hinge.add(dm); group.add(hinge);
+  CABIN.door = cabinDoor(L.door, e => { hinge.rotation.y = L.door.sign * e * L.door.open; }, hinge);
+  // ceiling fan
+  const fan = new THREE.Group(); fan.position.set(-1.8, 2.42, -0.1);
+  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(prep(new THREE.BoxGeometry(0.58, 0.012, 0.13).translate(0.38, -0.04, 0), [0.42, 0.3, 0.19]), CABIN.mats.wood); b.rotation.y = i * Math.PI / 2; fan.add(b); }
+  group.add(fan); CABIN.fan = fan;
+}
+function makeWindowGlass(side = THREE.DoubleSide) {
   const m = new THREE.ShaderMaterial({
     uniforms: { ...U, ...WATER, uIndoor: { value: 0 } },
-    vertexShader: `varying vec2 vUv; varying vec3 vWPos; varying vec3 vN; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWPos = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    vertexShader: `varying vec2 vUv; varying vec3 vWPos; varying vec3 vN; void main(){ vUv = vec2(position.x + position.z, position.y); vec4 w = modelMatrix * vec4(position, 1.0); vWPos = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `${COMMON}
       uniform vec3 uSpecCol; uniform float uIndoor;
       varying vec2 vUv; varying vec3 vWPos; varying vec3 vN;
@@ -509,7 +406,7 @@ function makeWindowGlass() {
         col = applyFog(col, vWPos, 1.0);
         gl_FragColor = vec4(outCol(col), alpha);
       }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, side,
   });
   return m;
 }
@@ -575,7 +472,7 @@ function makeFlames() {
   grp.userData.mat = mat; grp.userData.logMat = logMat;
   return grp;
 }
-const _cabOp = new THREE.Vector3();
+const _cabOp = new THREE.Vector3(), _cabDay = new THREE.Vector3();
 function updateCabin(dt, t) {
   if (!CABIN.group) return;
   if (CABIN.destroyed) { CABIN.inside = false; return; }
@@ -587,25 +484,34 @@ function updateCabin(dt, t) {
   const L = CABIN.uniforms.uLamps.value, LC = CABIN.uniforms.uLampCol.value;
   const lamp = [1.35, 0.95, 0.85].map(v => v * CABIN.lampsOn);
   for (let i = 0; i < 3; i++) { const p = CABIN.lampPos[i]; L[i].set(p.x, p.y, p.z, lamp[i]); LC[i].set(1.0, 0.56, 0.24); }   // warm tungsten
-  const fp = CABIN.lampPos[3]; L[3].set(fp.x + Math.sin(t * 5.3) * 0.05, fp.y + Math.sin(t * 3.1) * 0.04, fp.z + Math.sin(t * 4.2) * 0.05, 2.4 * flick * CABIN.flames.userData.mat.uniforms.uOn.value); LC[3].set(1.0, 0.45, 0.14);
-  { const fo = CABIN.flames.userData.mat.uniforms.uOn.value; CABIN.uniforms.uLampFill.value.set(1.0, 0.6, 0.3).multiplyScalar(0.03 * CABIN.lampsOn + 0.04 * fo * flick);
-    const gl = CABIN.flames.userData.glow; if (gl) { gl.material.opacity = fo * (0.3 + 0.25 * flick); gl.scale.set(1.0 + 0.2 * flick, 0.85 + 0.25 * flick, 1); } }
-  CABIN.flames.userData.logMat.uniforms.uOn.value = CABIN.flames.userData.mat.uniforms.uOn.value;
-  CABIN.glow.color.setScalar(0.25 + CABIN.lampsOn * 1.8);
+  const fo = CABIN.flames.userData.mat.uniforms.uOn.value;
+  const fp = CABIN.lampPos[3]; L[3].set(fp.x + Math.sin(t * 5.3) * 0.05, fp.y + Math.sin(t * 3.1) * 0.04, fp.z + Math.sin(t * 4.2) * 0.05, 2.4 * flick * fo); LC[3].set(1.0, 0.45, 0.14);
+  // by day the windows and the open door fill the rooms with soft daylight bounced off the floor and the logs
+  const dayFill = CABIN.dayFill * smoothstep(0.15, 0.6, ENV.daylight) * (1 - 0.6 * WX.cur.dark);
+  CABIN.uniforms.uLampFill.value.set(1.0, 0.6, 0.3).multiplyScalar(0.03 * CABIN.lampsOn + 0.04 * fo * flick).add(_cabDay.set(1.0, 0.93, 0.82).multiplyScalar(dayFill));
+  { const gl = CABIN.flames.userData.glow; if (gl) { gl.material.opacity = fo * (0.3 + 0.25 * flick); gl.scale.set(1.0 + 0.2 * flick, 0.85 + 0.25 * flick, 1); } }
+  CABIN.flames.userData.logMat.uniforms.uOn.value = fo;
+  // the bulbs in the lamps and lanterns glow with the lights
+  for (const b of CABIN.bulbs) b.m.emissive.copy(b.base).multiplyScalar(0.15 + 6 * CABIN.lampsOn);
   CABIN.glassMat.uniforms.uIndoor.value = CABIN.lampsOn;
-  CABIN.flames.userData.mat.uniforms.uOn.value = damp(CABIN.flames.userData.mat.uniforms.uOn.value, fireK, 1.5, dt);
-  if (fireK && rng() < dt * 9 && FX.spawn) { const e = cabinToWorld(-CW + 0.38, 0.35, rand(-0.15, 0.15)); FX.spawn(e.x, e.y, e.z, rand(-0.05, 0.05), rand(0.4, 0.9), rand(-0.05, 0.05), rand(0.8, 1.6), rand(0.012, 0.025), 4, -0.2); }
-  CABIN.fan.rotation.y += dt * 2.4;
+  CABIN.flames.userData.mat.uniforms.uOn.value = damp(fo, fireK, 1.5, dt);
+  const fa = CABIN.fireAt;
+  if (fireK && rng() < dt * 9 && FX.spawn) { const e = cabinToWorld(fa[0], fa[1] + 0.3, fa[2] + rand(-0.15, 0.15)); FX.spawn(e.x, e.y, e.z, rand(-0.05, 0.05), rand(0.4, 0.9), rand(-0.05, 0.05), rand(0.8, 1.6), rand(0.012, 0.025), 4, -0.2); }
+  CABIN.fanA += dt * 2.4;
+  if (CABIN.fan) CABIN.fan.rotation.y = CABIN.fanA; else if (CABIN.interior) assetPose(CABIN.interior, 'fan', 0, CABIN.fanA, 0);
+  // the rooms and all the things in them are only drawn from close by
+  const cc = CABIN.center, far = Math.hypot(camera.position.x - cc.x, camera.position.z - cc.z) > 34 * Math.max(0.6, Q.near / 90);
+  if (CABIN.interior) CABIN.interior.visible = !far;
   // doors and windows swing
   let openness = 0;
   for (const o of CABIN.openables) {
     o.a = damp(o.a, o.open ? 1 : 0, 4.5, dt);
     const e = o.a * o.a * (3 - 2 * o.a);
     // the outside gets in through an open door or window, more the nearer you are to it
-    const op = o.kind === 'door' ? o.hinge : o.sashes[0].g;
-    op.getWorldPosition(_cabOp); const dd = _cabOp.distanceTo(camera.position), near = 1 / (1 + (dd / 2.4) * (dd / 2.4));
-    if (o.kind === 'door') { o.hinge.rotation.y = e * 1.8; openness += e * (0.25 + 1.1 * near); }
-    else { for (const s of o.sashes) s.g.rotation.y = s.base + s.sign * e * 1.25; openness += e * (0.08 + 0.75 * near); }
+    if (o.node) o.node.getWorldPosition(_cabOp); else _cabOp.set(cc.x, cc.y, cc.z);
+    const dd = _cabOp.distanceTo(camera.position), near = 1 / (1 + (dd / 2.4) * (dd / 2.4));
+    if (o.kind === 'door') { o.set(e); openness += e * (0.25 + 1.1 * near); }
+    else { for (const s of o.sashes) s.set(e); openness += e * (0.08 + 0.75 * near); }
     o.it.label = o.kind === 'door' ? (o.open ? 'Close the door' : 'Open the door') : (o.open ? 'Close the window' : 'Open the window');
     o.it.short = o.open ? 'Close' : 'Open';
   }

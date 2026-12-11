@@ -318,7 +318,7 @@ FX.build = function () {
         float ground = max(terrainH(base.xz), 0.0);
         float dist = length(base - cameraPosition);
         vec3 cl = (uCabinInv * vec4(base, 1.0)).xyz;
-        float roofed = step(abs(cl.x), 5.6) * step(-6.4, cl.z) * step(cl.z, 4.4) * step(cl.y, 4.9);
+        float roofed = step(abs(cl.x), 5.6) * step(-6.4, cl.z) * step(cl.z, 4.4) * step(cl.y, 5.9);
         vA = uRain * (0.2 + aSeed.y * 0.2) * (0.55 + 0.6 * gustB * smoothstep(0.6, 1.4, uWind)) * step(ground, base.y) * smoothstep(0.9, 2.4, dist) * (1.0 - smoothstep(12.0, 22.0, dist)) * step(aSeed.y + aSeed.z * 0.001, uCount) * (1.0 - uUnderwater) * (1.0 - roofed);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,

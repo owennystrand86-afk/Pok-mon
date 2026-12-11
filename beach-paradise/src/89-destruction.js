@@ -117,11 +117,35 @@ function destroyCabin() {
   if (P.mode === 'seat' && P.seat && P.seat.cabin) { P.mode = 'swim'; P.seat = null; }
   // wreckage: logs, boards, roof panels and furniture, thrown into the flood
   const mats = CABIN.mats, d = U.uTsuDir.value;
+  const throwIt = (m, kind, r, float) => {
+    m.castShadow = true; m.receiveShadow = true; scene.add(m);
+    const w = cabinToWorld(rand(-CW, CW), rand(0.2, 3), rand(-CPORCH, CD));
+    DESTROY.debris.push({ m, x: w.x, y: w.y, z: w.z, vx: d.x * rand(3, 9) + rand(-2, 2), vy: rand(0, 3), vz: d.y * rand(3, 9) + rand(-2, 2),
+      rx: rand(0, TAU), ry: rand(0, TAU), rz: rand(0, TAU), wx: rand(-2, 2), wy: rand(-2, 2), wz: rand(-2, 2), r, float });
+  };
+  // the wreckage modelled in Blender (models/cabin_bits.py): broken logs, planks, rafters, roof sheets, the furniture
+  const bits = assetHas('cabin_bits') && assetMeta('cabin_bits').meta.pieces;
+  if (bits) {
+    const prims = assetGeometries('cabin_bits', 0);
+    const want = { deb_log: 14, deb_logs: 6, deb_planks: 8, deb_rafter: 6, deb_roof: 5, deb_door: 1, deb_sash: 3, deb_sofa: 1, deb_mattress: 1, deb_table: 1, deb_chair: 2, deb_cabinet: 2 };
+    for (const [name, n] of Object.entries(want)) {
+      const info = bits[name]; if (!info) continue;
+      const parts = prims.filter(p => p.node === name);
+      for (let i = 0; i < n && parts.length; i++) {
+        const g = new THREE.Group();
+        for (const p of parts) { const m = new THREE.Mesh(p.geometry, assetMaterial('cabin_bits', p.material)); m.castShadow = m.receiveShadow = true; g.add(m); }
+        g.userData.shared = true;
+        throwIt(g, name, Math.min(0.35, Math.max(0.08, Math.min(...info.size) / 2)), info.float !== false);
+      }
+    }
+  }
   const pieces = [];
+  if (!bits) {
   for (let i = 0; i < 26; i++) pieces.push(['log', rand(1.6, 4.2)]);
   for (let i = 0; i < 22; i++) pieces.push(['board', rand(1.0, 2.6)]);
   for (let i = 0; i < 8; i++) pieces.push(['roof', rand(1.6, 3.0)]);
   pieces.push(['sofa', 2.1], ['table', 1.2], ['bed', 2.0], ['counter', 1.8], ['door', 1.06]);
+  }
   for (const [kind, len] of pieces) {
     let geo, mat = mats.wood;
     if (kind === 'log') { geo = prep(new THREE.CylinderGeometry(0.15, 0.15, len, 10).rotateZ(Math.PI / 2), [0.3, 0.19, 0.11], {}, 0.2); }
@@ -131,11 +155,7 @@ function destroyCabin() {
     else if (kind === 'bed') { geo = prep(new THREE.BoxGeometry(1.7, 0.5, 2.2), [0.85, 0.84, 0.8]); mat = mats.fabric; }
     else if (kind === 'counter') { geo = prep(new THREE.BoxGeometry(1.8, 0.86, 0.6), [0.4, 0.5, 0.44]); mat = mats.paint; }
     else geo = prep(new THREE.BoxGeometry(len, 0.4 + rand(0, 0.4), 0.7), [0.45, 0.31, 0.19]);
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; scene.add(m);
-    const w = cabinToWorld(rand(-CW, CW), rand(0.2, 3), rand(-CPORCH, CD));
-    const r = kind === 'log' || kind === 'board' || kind === 'roof' ? 0.12 : 0.35;
-    DESTROY.debris.push({ m, x: w.x, y: w.y, z: w.z, vx: d.x * rand(3, 9) + rand(-2, 2), vy: rand(0, 3), vz: d.y * rand(3, 9) + rand(-2, 2),
-      rx: rand(0, TAU), ry: rand(0, TAU), rz: rand(0, TAU), wx: rand(-2, 2), wy: rand(-2, 2), wz: rand(-2, 2), r, float: kind !== 'counter' });
+    throwIt(new THREE.Mesh(geo, mat), kind, kind === 'log' || kind === 'board' || kind === 'roof' ? 0.12 : 0.35, kind !== 'counter');
   }
   if (AUDIO.crash) AUDIO.crash();
   for (let i = 0; i < 40 && FX.spawn; i++) { const w = cabinToWorld(rand(-CW, CW), rand(0, 3), rand(-CD, CD)); FX.spawn(w.x, w.y, w.z, rand(-3, 3), rand(1, 5), rand(-3, 3), rand(0.6, 1.4), rand(0.04, 0.09), 3, 9.8); }
@@ -165,7 +185,7 @@ function repairIsland() {
   if (DESTROY.grid) { DESTROY.grid.fill(0); DESTROY.tex.needsUpdate = true; U.uDestroyRect.value.w = 0; }
   unhideTrees();
   DESTROY.eroded = false;
-  for (const p of DESTROY.debris) { scene.remove(p.m); p.m.geometry.dispose(); }
+  for (const p of DESTROY.debris) { scene.remove(p.m); if (!p.m.userData.shared) p.m.geometry.dispose(); }
   DESTROY.debris.length = 0;
   if (CABIN.destroyed && DESTROY.saved) {
     CABIN.destroyed = false; CABIN.group.visible = true;
